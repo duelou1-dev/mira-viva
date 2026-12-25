@@ -53,9 +53,18 @@ button,input{font-family:inherit}
 #jogo.on{display:block}
 #toque{position:absolute;inset:0;touch-action:none}
 #luneta{position:absolute;inset:0;pointer-events:none;display:none;background:radial-gradient(circle at 50% 50%,rgba(0,0,0,0) 0,rgba(0,0,0,0) 35.6vmin,rgba(0,0,0,.6) 36vmin,rgba(0,0,0,.98) 37vmin)}
-#luneta:before,#luneta:after{content:"";position:absolute;background:rgba(0,0,0,.85)}
-#luneta:before{left:calc(50% - 36vmin);right:calc(50% - 36vmin);top:50%;height:1.5px;margin-top:-.75px}
-#luneta:after{top:calc(50% - 36vmin);bottom:calc(50% - 36vmin);left:50%;width:1.5px;margin-left:-.75px}
+#luneta svg{position:absolute;left:50%;top:50%;width:72vmin;height:72vmin;margin:-36vmin;display:none}
+#ret{position:absolute;left:50%;top:50%;pointer-events:none;display:none}
+#ret.ponto{display:block;width:7px;height:7px;margin:-3.5px;border-radius:50%;background:#ff2a1a;box-shadow:0 0 6px 2px rgba(255,40,20,.8)}
+#ret.holo{display:block;width:46px;height:46px;margin:-23px;border-radius:50%;border:2px solid #ff2a1a;box-shadow:0 0 5px rgba(255,40,20,.7),inset 0 0 5px rgba(255,40,20,.5)}
+#ret.holo:after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#ff2a1a}
+#ret.ferro{display:block;width:4px;height:4px;margin:-2px;border-radius:50%;background:#fff;box-shadow:0 0 3px #000}
+#ars h3{margin:14px 0 6px;font-size:17px;letter-spacing:1px;color:var(--cor);text-align:left;font-weight:600}
+#ars h3 small{color:var(--txt);opacity:.6;font-size:12px;margin-left:6px;font-weight:400}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{height:36px;padding:0 12px;border-radius:9px;border:1px solid var(--linha);background:rgba(255,255,255,.06);color:var(--txt);font-size:14px;letter-spacing:.5px}
+.chips button.on{background:var(--cor);color:#14110a;border-color:var(--cor);font-weight:600}
+#ars{position:fixed;z-index:5}
 #dano{position:absolute;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 120px 40px rgba(255,40,30,.85)}
 #topo{position:absolute;left:calc(10px + var(--sl));right:calc(10px + var(--sr));top:calc(8px + var(--st));display:flex;align-items:flex-start;gap:10px;pointer-events:none}
 .vida{flex:1;min-width:0}
@@ -80,7 +89,7 @@ button,input{font-family:inherit}
 .rd{position:absolute;right:calc(14px + var(--sr));width:62px;height:62px;border-radius:50%;border:2px solid rgba(255,255,255,.6);background:rgba(0,0,0,.42);color:#fff;font-size:11px;letter-spacing:1px;font-weight:600;line-height:1.15;touch-action:none}
 #recarga{top:calc(64px + var(--st))}
 #troca{top:calc(136px + var(--st))}
-#bMira{top:calc(208px + var(--st));display:none}
+#bMira{top:calc(208px + var(--st))}
 #bMira.on{background:var(--cor);color:#14110a;border-color:#fff}
 #recarga.girando{border-color:var(--cor);animation:gira linear both}
 @keyframes gira{from{box-shadow:inset 0 0 0 0 rgba(255,178,26,.6)}to{box-shadow:inset 0 0 0 31px rgba(255,178,26,.6)}}
@@ -128,7 +137,7 @@ button,input{font-family:inherit}
       <h1>MIRA <b>VIVA</b></h1>
     </div>
     <p class="sub">Seu celular vira a arma. O lugar onde você está vira a arena.</p>
-    <span class="selo">VERSÃO DE TESTE 0.3</span>
+    <span class="selo">VERSÃO DE TESTE 0.4</span>
     <label class="campo" for="nome">SEU APELIDO</label>
     <input class="txt" id="nome" maxlength="14" autocomplete="off" placeholder="Jogador">
     <div class="sep"></div>
@@ -139,7 +148,7 @@ button,input{font-family:inherit}
     </div>
     <div class="sep"></div>
     <button class="bt sec" id="bTreino" type="button">TREINO SOZINHO</button>
-    <div class="linha"><button class="bt sec fino" id="bComo" type="button">COMO JOGAR</button></div>
+    <div class="linha"><button class="bt sec fino" id="bArs" type="button">ARSENAL</button><button class="bt sec fino" id="bComo" type="button">COMO JOGAR</button></div>
     <div id="msg" role="alert"></div>
     <p class="aviso"><b>Jogue com cuidado.</b> Escolha um lugar aberto, sem escada, rua ou piscina por perto, e olhe por onde anda. A câmera é usada só no seu aparelho para achar o adversário: nenhuma imagem é enviada ou gravada.</p>
     <p class="aviso">Para jogar em tela cheia, use o menu do navegador e escolha <b>Adicionar à Tela de Início</b>.</p>
@@ -155,9 +164,22 @@ button,input{font-family:inherit}
   </div>
 </div>
 
+<div class="painel" id="ars">
+  <div class="caixa">
+    <h2>ARSENAL · MIRA DE CADA ARMA</h2>
+    <div id="arsL"></div>
+    <p>A mira escolhida aparece na arma e muda a aproximação e o retículo quando você toca em MIRAR.</p>
+    <button class="bt" id="arsB" type="button">PRONTO</button>
+  </div>
+</div>
+
 <div class="tela" id="jogo">
   <div id="toque"></div>
-  <div id="luneta"></div>
+  <div id="luneta">
+    <svg id="rLun" viewBox="-100 -100 200 200" fill="none" stroke="#000" stroke-width=".7"><path d="M-100 0H-8M8 0H100M0 -100V-8M0 8V100"/><path d="M-100 0H-45M45 0H100M0 45V100" stroke-width="2.4"/><circle r=".9" fill="#000" stroke="none"/><g fill="#000" stroke="none"><circle cx="-30" r="1"/><circle cx="-20" r="1"/><circle cx="-10" r="1"/><circle cx="10" r="1"/><circle cx="20" r="1"/><circle cx="30" r="1"/><circle cy="10" r="1"/><circle cy="20" r="1"/><circle cy="30" r="1"/><circle cy="-10" r="1"/><circle cy="-20" r="1"/><circle cy="-30" r="1"/></g></svg>
+    <svg id="rTat" viewBox="-100 -100 200 200" fill="none" stroke="#000" stroke-width="1"><path d="M-100 0H-22M22 0H100M0 26V100"/><path d="M-9 10L0 0L9 10" stroke="#ff2a1a" stroke-width="2.2"/><path d="M-6 18H6M-4 26H4M-2 34H2" stroke-width=".9"/></svg>
+  </div>
+  <div id="ret"></div>
   <div id="dano"></div>
   <svg id="mira" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M32 6v14M32 44v14M6 32h14M44 32h14"/><circle cx="32" cy="32" r="1.6" fill="currentColor" stroke="none"/></svg>
   <svg id="marca" viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M6 6l10 10M38 6L28 16M6 38l10-10M38 38L28 28"/></svg>
@@ -172,7 +194,7 @@ button,input{font-family:inherit}
   <div id="muni"><small id="aTipo">PISTOLA</small><em id="aNome">P9 FALCÃO</em><b id="mN">12</b><span id="mT">/12</span></div>
   <button class="rd" id="recarga" type="button">RECAR-<br>REGAR</button>
   <button class="rd" id="troca" type="button">TROCAR<br>ARMA</button>
-  <button class="rd" id="bMira" type="button">LUNETA</button>
+  <button class="rd" id="bMira" type="button">MIRAR</button>
   <button id="sair" type="button">SAIR</button>
 
   <div class="painel" id="pSala">
@@ -217,7 +239,18 @@ var res=null,resT=0,firmes=0,masc=null,mascAlfa=null,zona=null;
 var ia=0,municao=ARMAS.map(function(a){return a.pente;}),recarregando=false,recFim=0,recIni=0,ultimoTiro=0,segurando=false,mirando=false,zm=1;
 var treino={vida:VIDA,abates:0,tiros:0,acertos:0};
 var desvio=0,fimLocal=0,ultimaFase='',trava=null,avisoT=0,pingT=0,tk='',tent=0,codAtual='';
-var coice=0,trocaIni=0,trocaPara=-1,clarT=0;
+var coice=0,trocaIni=0,trocaPara=-1,clarT=0,adsT=0;
+// miras: aproximacao, reticulo e altura do centro da mira sobre o trilho; tubo = visao por dentro da luneta
+var OPT={
+ ferro:{nome:'FERRO',zoom:1.25,ret:'ferro'},
+ ponto:{nome:'PONTO VERMELHO',zoom:1.5,ret:'ponto',alt:.03},
+ holo:{nome:'HOLOGRÁFICA',zoom:1.7,ret:'holo',alt:.032},
+ tatica:{nome:'TÁTICA 3x',zoom:3,tubo:'rTat',alt:.036},
+ luneta:{nome:'LUNETA 6x',zoom:6,tubo:'rLun',alt:.04}
+};
+var PODE=[['ferro','ponto'],['ferro','ponto','holo','tatica'],['luneta','tatica','ferro']],sel=['ferro','ponto','luneta'];
+try{var so=JSON.parse(localStorage.getItem('mv-opt')||'null');if(so&&so.length===3)so.forEach(function(v,i){if(PODE[i].indexOf(v)>=0)sel[i]=v;});}catch(e){}
+function optica(){return OPT[sel[ia]];}
 
 /* ---------- som ---------- */
 var ac=null;
@@ -336,6 +369,24 @@ function fazPrecisao(){
   ci(q,.005,.005,.2,aco,-.018,-.045,-.2);ci(q,.005,.005,.2,aco,.018,-.045,-.2);
   q.userData={boca:[0,.03,-.77],pos:[.1,-.15,-.3],fogo:.2};return q;
 }
+// a mira escolhida, montada no trilho da arma
+function optica3D(id){
+  var q=new T.Group(),aco=mt(0x15171a,.85,.42),vid=mt(0x04070b,.6,.15),m;
+  if(id==='ponto'){cx(q,.022,.012,.05,aco,0,.006,0);tubo(q,.017,.06,new T.MeshStandardMaterial({color:0x15171a,metalness:.8,roughness:.45,side:T.DoubleSide}),0,.03,0);ci(q,.006,.006,.012,aco,0,.05,0,12,'y');ci(q,.006,.006,.012,aco,.02,.03,0,12,'x');
+    m=new T.Mesh(new T.CircleGeometry(.016,24),new T.MeshBasicMaterial({color:0x7fd0ff,transparent:true,opacity:.12,side:T.DoubleSide}));m.position.set(0,.03,-.025);q.add(m);}
+  else if(id==='holo'){cx(q,.03,.014,.07,aco,0,.007,0);cx(q,.038,.004,.036,aco,0,.054,-.012);cx(q,.004,.044,.036,aco,-.017,.032,-.012);cx(q,.004,.044,.036,aco,.017,.032,-.012);cx(q,.03,.02,.03,aco,0,.02,.03);
+    m=new T.Mesh(new T.PlaneGeometry(.03,.04),new T.MeshBasicMaterial({color:0x7fd0ff,transparent:true,opacity:.12,side:T.DoubleSide}));m.position.set(0,.032,-.012);q.add(m);}
+  else if(id==='tatica'){cx(q,.02,.018,.05,aco,0,.009,0);ci(q,.016,.016,.11,aco,0,.036,0);ci(q,.016,.022,.04,aco,0,.036,-.07);ci(q,.02,.016,.035,aco,0,.036,.07);ci(q,.021,.021,.003,vid,0,.036,-.091);ci(q,.019,.019,.003,vid,0,.036,.088);ci(q,.008,.008,.016,aco,0,.056,0,12,'y');}
+  else if(id==='luneta'){luneta3D(q,.04,0,aco,vid);}
+  return q;
+}
+function aplicaOptica(i){
+  var w=modelos[i];if(!w||!w.userData.real)return;
+  var c=w.userData.real,o=OPT[sel[i]];
+  if(w.userData.og)w.remove(w.userData.og);
+  var og=optica3D(sel[i]);og.position.set(0,c.trilho[0],c.trilho[1]);w.add(og);w.userData.og=og;
+  w.userData.ads=[0,-(o.alt?c.trilho[0]+o.alt:c.ferro),c.pos[2]+.07];
+}
 function inicia3D(){
   if(ren||!T)return;
   try{
@@ -365,9 +416,9 @@ function inicia3D(){
 // armas reais (dominio publico), guardadas no repositorio do jogo; enquanto nao chegam, valem as provisorias
 var REAIS='https://cdn.jsdelivr.net/gh/duelou1-dev/mira-viva@d8941151d88ad31f266c99e0e1669f4d50e1c5d9/modelos/';
 var REAL=[
- {arq:'pistola.glb',boca:[0,.075,-.19],pos:[.075,-.13,-.34],fogo:.09},
- {arq:'fuzil.glb',boca:[0,.096,-.71],pos:[.085,-.2,-.38],fogo:.14},
- {arq:'precisao.glb',boca:[0,.031,-.745],pos:[.085,-.14,-.4],fogo:.2,luneta:[.086,-.143]}
+ {arq:'pistola.glb',boca:[0,.075,-.19],pos:[0,-.1105,-.26],fogo:.09,trilho:[.089,.02],ferro:.091},
+ {arq:'fuzil.glb',boca:[0,.096,-.71],pos:[0,-.18,-.34],fogo:.14,trilho:[.141,-.168],ferro:.146},
+ {arq:'precisao.glb',boca:[0,.031,-.745],pos:[0,-.094,-.36],fogo:.2,trilho:[.051,-.143],ferro:.056}
 ];
 function carregaReais(){
   if(!T.GLTFLoader)return;
@@ -375,8 +426,7 @@ function carregaReais(){
   REAL.forEach(function(c,i){ld.load(REAIS+c.arq,function(gl){
     try{var w=new T.Group();gl.scene.rotation.y=Math.PI;w.add(gl.scene);
       gl.scene.traverse(function(o){if(o.material){o.material.envMapIntensity=1;o.frustumCulled=false;}});
-      if(c.luneta)luneta3D(w,c.luneta[0],c.luneta[1],mt(0x15171a,.85,.42),mt(0x04070b,.6,.15));
-      w.userData={boca:c.boca,pos:c.pos,fogo:c.fogo};w.visible=modelos[i].visible;gp.remove(modelos[i]);gp.add(w);modelos[i]=w;}catch(e){}
+      w.userData={boca:c.boca,pos:c.pos,fogo:c.fogo,real:c};w.visible=modelos[i].visible;gp.remove(modelos[i]);gp.add(w);modelos[i]=w;aplicaOptica(i);}catch(e){}
   },undefined,function(){});});
 }
 function desenha3D(agora,W,H){
@@ -391,11 +441,13 @@ function desenha3D(agora,W,H){
     ky-=Math.sin(Math.PI*tt)*.3;}
   if(recarregando){var tr=(agora-recIni)/(recFim-recIni);tr=tr<0?0:tr>1?1:tr;ky-=Math.sin(Math.PI*tr)*.07;rz=Math.sin(Math.PI*tr)*.55;}
   coice*=.82;if(coice<.002)coice=0;
-  var t=agora/1000,fxp=W<H?.6:1;
-  gp.position.set(u.pos[0]*fxp+Math.sin(t*1.3)*.0018,u.pos[1]+ky+Math.sin(t*2.1)*.0015+coice*.006,u.pos[2]+coice*.035);
-  gp.rotation.set(.02+coice*.11,.09,rz);
+  var t=agora/1000,fxp=W<H?.6:1,am=u.ads||u.pos,rl=u.real?0:1;
+  adsT+=((mirando?1:0)-adsT)*.28;if(adsT<.002)adsT=0;
+  var bal=1-adsT*.85;
+  gp.position.set((u.pos[0]*fxp)*(1-adsT)+am[0]*adsT+Math.sin(t*1.3)*.0018*bal,u.pos[1]+(am[1]-u.pos[1])*adsT+ky+Math.sin(t*2.1)*.0015*bal+coice*.006*bal,u.pos[2]+(am[2]-u.pos[2])*adsT+coice*.035);
+  gp.rotation.set(.02*rl+coice*.11*(1-adsT*.7),.09*rl*(1-adsT),rz);
   if(u.fer)u.fer.position.z=u.rec*Math.min(1,coice*1.5);
-  gp.visible=!(mirando&&ARMAS[ia].zoom);
+  gp.visible=!(mirando&&optica().tubo&&adsT>.8);
   if(clarT>agora){fogo.visible=true;fogo.position.set(u.boca[0],u.boca[1],u.boca[2]);var e=u.fogo*(.8+Math.random()*.5);fogo.scale.set(e,e,e);fogo.rotation.z=Math.random()*6.28;}else fogo.visible=false;
   ren.render(cena,camG);
 }
@@ -493,13 +545,21 @@ function naSilhueta(){
 function pips(el,n,meta){el.textContent='';for(var i=0;i<meta;i++){var u=document.createElement('u');if(i<n)u.className='g';el.appendChild(u);}}
 function barra(idB,idV,v){$(idB).style.width=Math.max(0,v)+'%';$(idV).textContent=Math.max(0,v);}
 function hudArma(){var a=ARMAS[ia];$('aTipo').textContent=a.tipo;$('aNome').textContent=a.nome;$('mN').textContent=municao[ia];$('mT').textContent='/'+a.pente;
-  $('bMira').style.display=a.zoom?'block':'none';if(!a.zoom)luneta(false);}
+  }
 function aviso(t,cor,ms){var a=$('aviso');a.textContent=t;a.style.color=cor||'#fff';a.style.opacity=1;avisoT=performance.now()+(ms||900);}
 function marcaAcerto(cor){var m=$('marca');m.style.color=cor;try{m.animate([{opacity:1,transform:'scale(1.25)'},{opacity:0,transform:'scale(.9)'}],{duration:260});}catch(e){}}
 function tomaDano(){try{$('dano').animate([{opacity:1},{opacity:0}],{duration:480});}catch(e){}}
 function grande(t){var e=$('grande');if(t===null){e.style.display='none';return;}e.style.display='flex';if(e.textContent!==t){e.textContent=t;try{e.animate([{transform:'scale(1.5)',opacity:.3},{transform:'scale(1)',opacity:1}],{duration:260});}catch(_){}}}
 function painel(id){['pSala','pFim'].forEach(function(p){$(p).classList.toggle('on',p===id);});}
-function luneta(sim){mirando=!!sim&&!!ARMAS[ia].zoom;$('bMira').classList.toggle('on',mirando);$('luneta').style.display=mirando?'block':'none';$('mira').style.display=mirando?'none':'block';}
+function luneta(sim){mirando=!!sim;$('bMira').classList.toggle('on',mirando);}
+// o que aparece na tela ao mirar: por dentro da luneta, ou o reticulo da mira aberta
+function visaoMira(){
+  var o=optica(),dentro=mirando&&!!o.tubo&&adsT>.8,aberta=mirando&&!o.tubo&&adsT>.5;
+  $('luneta').style.display=dentro?'block':'none';
+  $('rLun').style.display=dentro&&o.tubo==='rLun'?'block':'none';$('rTat').style.display=dentro&&o.tubo==='rTat'?'block':'none';
+  $('mira').style.display=mirando?'none':'block';
+  var c=aberta?o.ret:'';if($('ret').className!==c)$('ret').className=c;
+}
 
 /* ---------- tiro ---------- */
 function podeAtirar(){
@@ -653,13 +713,25 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden&&rod
 /* ---------- como jogar ---------- */
 var TUT=[
  ['Aponte','Segure o celular como uma arma e aponte para o adversário. Quando a mira fica vermelha e o corpo dele acende, você está no alvo. Cabeça tira mais vida que tronco, e tronco mais que braço e perna.'],
- ['Atire','Toque na tela para atirar; no fuzil, segure o dedo. Use TROCAR ARMA para escolher entre pistola, fuzil e fuzil de precisão, que tem LUNETA. A bala acaba: recarregue antes da hora.'],
+ ['Atire','Toque na tela para atirar; no fuzil, segure o dedo. Use TROCAR ARMA para escolher entre pistola, fuzil e fuzil de precisão, e MIRAR para aproximar. No ARSENAL você escolhe a mira de cada arma. A bala acaba: recarregue antes da hora.'],
  ['Cuidado','Jogue em lugar aberto, sem escada, rua ou piscina por perto, e olhe por onde anda. Fique a alguns passos do adversário: de muito perto o jogo não conta o tiro.']
 ];
 var tutI=0;
 function tut(i){tutI=i;$('tutN').textContent=(i+1)+' DE '+TUT.length;$('tutT').textContent=TUT[i][0];$('tutP').textContent=TUT[i][1];$('tutB').textContent=i<TUT.length-1?'PRÓXIMO':'ENTENDI';$('tut').classList.add('on');}
 $('tutB').onclick=function(){if(tutI<TUT.length-1)tut(tutI+1);else{$('tut').classList.remove('on');try{localStorage.setItem('mv-tut','1');}catch(e){}}};
 $('bComo').onclick=function(){tut(0);};
+function arsenal(){
+  var L=$('arsL');L.textContent='';
+  ARMAS.forEach(function(a,i){
+    var h=document.createElement('h3');h.textContent=a.nome;var sm=document.createElement('small');sm.textContent=a.tipo;h.appendChild(sm);L.appendChild(h);
+    var d=document.createElement('div');d.className='chips';
+    PODE[i].forEach(function(id){var b=document.createElement('button');b.type='button';b.textContent=OPT[id].nome;if(sel[i]===id)b.className='on';
+      b.onclick=function(){sel[i]=id;try{localStorage.setItem('mv-opt',JSON.stringify(sel));}catch(e){}aplicaOptica(i);arsenal();};d.appendChild(b);});
+    L.appendChild(d);
+  });
+}
+$('bArs').onclick=function(){arsenal();$('ars').classList.add('on');};
+$('arsB').onclick=function(){$('ars').classList.remove('on');};
 try{if(!localStorage.getItem('mv-tut'))tut(0);}catch(e){}
 
 /* ---------- laço: detectar e desenhar ---------- */
@@ -673,7 +745,8 @@ function quadro(agora){
   var vw=cam.videoWidth,vh=cam.videoHeight;
   if(poseOk&&!ocupado&&vw&&cam.readyState>=2){ocupado=true;pose.send({image:cam}).then(function(){ocupado=false;},function(){ocupado=false;});}
   // luneta: aproxima a imagem da camera
-  var alvoZ=mirando&&ARMAS[ia].zoom?ARMAS[ia].zoom:1;zm+=(alvoZ-zm)*.3;if(Math.abs(alvoZ-zm)<.01)zm=alvoZ;
+  var alvoZ=mirando?optica().zoom:1;zm+=(alvoZ-zm)*.3;if(Math.abs(alvoZ-zm)<.01)zm=alvoZ;
+  visaoMira();
   cam.style.transform=zm===1?'':'scale('+zm+')';
   var r=(res&&agora-resT<450)?res:null,valido=!!(r&&r.ok&&firmes>=3),sil=valido?naSilhueta():null;
   zona=!valido?null:sil===null?r.zona:sil?(r.zona||'membro'):null;
@@ -717,7 +790,7 @@ function quadro(agora){
   }else grande(null);
   if(avisoT&&agora>avisoT){$('aviso').style.opacity=0;avisoT=0;}
 }
-window.__mv={analisa:analisa,estado:function(){return {modo:modo,zona:zona,ok:!!(res&&res.ok),perto:!!(res&&res.perto),firmes:firmes,masc:!!masc,mascAlfa:mascAlfa,poseOk:poseOk,arma:ARMAS[ia].id,municao:municao[ia],fase:est&&est.fase,est:est,treino:treino,eu:eu,tres:!!ren,reais:modelos.map(function(m){return !m.userData.rec&&m.children.length<12;})};},atirar:atirar,trocar:trocar,t3:function(){return {ren:ren,cena:cena,cam:camG,gp:gp,modelos:modelos};}};
+window.__mv={analisa:analisa,estado:function(){return {modo:modo,zona:zona,ok:!!(res&&res.ok),perto:!!(res&&res.perto),firmes:firmes,masc:!!masc,mascAlfa:mascAlfa,poseOk:poseOk,arma:ARMAS[ia].id,municao:municao[ia],fase:est&&est.fase,est:est,treino:treino,eu:eu,tres:!!ren,mirando:mirando,opt:sel.slice(),reais:modelos.map(function(m){return !m.userData.rec&&m.children.length<12;})};},atirar:atirar,trocar:trocar,t3:function(){return {ren:ren,cena:cena,cam:camG,gp:gp,modelos:modelos};}};
 });
 </script>
 </body>
