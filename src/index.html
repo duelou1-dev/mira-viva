@@ -114,6 +114,7 @@ button,input{font-family:inherit}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js" defer></script>
 </head>
 <body>
 <video id="cam" playsinline muted autoplay></video>
@@ -127,7 +128,7 @@ button,input{font-family:inherit}
       <h1>MIRA <b>VIVA</b></h1>
     </div>
     <p class="sub">Seu celular vira a arma. O lugar onde você está vira a arena.</p>
-    <span class="selo">VERSÃO DE TESTE 0.2</span>
+    <span class="selo">VERSÃO DE TESTE 0.3</span>
     <label class="campo" for="nome">SEU APELIDO</label>
     <input class="txt" id="nome" maxlength="14" autocomplete="off" placeholder="Jogador">
     <div class="sep"></div>
@@ -318,6 +319,12 @@ function fazFuzil(){
   var pt=new T.Mesh(new T.SphereGeometry(.0014,8,8),new T.MeshBasicMaterial({color:0xff2a1a}));pt.position.set(0,.088,-.0205);q.add(pt);
   q.userData={boca:[0,.03,-.65],pos:[.095,-.14,-.33],fogo:.13};return q;
 }
+function luneta3D(q,y,z,aco,vid){
+  ci(q,.015,.015,.3,aco,0,y,z);ci(q,.017,.028,.09,aco,0,y,z-.19);ci(q,.023,.017,.06,aco,0,y,z+.18);
+  ci(q,.0265,.0265,.004,vid,0,y,z-.234);ci(q,.021,.021,.004,vid,0,y,z+.211);
+  ci(q,.01,.01,.022,aco,0,y+.022,z+.01,14,'y');ci(q,.01,.01,.022,aco,.022,y,z+.01,14,'x');
+  cx(q,.012,.032,.02,aco,0,y-.024,z-.07);cx(q,.012,.032,.02,aco,0,y-.024,z+.07);
+}
 function fazPrecisao(){
   var q=new T.Group(),aco=mt(0x15171a,.85,.42),oli=mt(0x2f3725,.05,.78),esc=mt(0x050506,.5,.6),vid=mt(0x0b2038,.95,.08);
   cx(q,.046,.05,.5,oli,0,-.012,-.02);cx(q,.044,.1,.2,oli,0,-.03,.3);cx(q,.03,.03,.12,oli,0,.03,.3);cx(q,.046,.11,.018,esc,0,-.03,.408);
@@ -325,10 +332,7 @@ function fazPrecisao(){
   ci(q,.019,.019,.24,aco,0,.03,.02);ci(q,.012,.0095,.62,aco,0,.03,-.4);cx(q,.03,.022,.06,aco,0,.03,-.72);
   ci(q,.005,.005,.05,aco,.035,.03,.1,10,'x');var kn=new T.Mesh(new T.SphereGeometry(.009,14,10),aco);kn.position.set(.062,.03,.1);q.add(kn);
   cx(q,.03,.07,.06,aco,0,-.06,-.02);
-  ci(q,.015,.015,.3,aco,0,.09,.02);ci(q,.017,.028,.09,aco,0,.09,-.17);ci(q,.023,.017,.06,aco,0,.09,.2);
-  ci(q,.0265,.0265,.004,vid,0,.09,-.214);ci(q,.021,.021,.004,vid,0,.09,.231);
-  ci(q,.01,.01,.022,aco,0,.112,.03,14,'y');ci(q,.01,.01,.022,aco,.022,.09,.03,14,'x');
-  cx(q,.012,.035,.02,aco,0,.065,-.05);cx(q,.012,.035,.02,aco,0,.065,.09);
+  luneta3D(q,.09,.02,aco,vid);
   ci(q,.005,.005,.2,aco,-.018,-.045,-.2);ci(q,.005,.005,.2,aco,.018,-.045,-.2);
   q.userData={boca:[0,.03,-.77],pos:[.1,-.15,-.3],fogo:.2};return q;
 }
@@ -355,7 +359,25 @@ function inicia3D(){
     c.fillStyle=gr;c.fillRect(0,0,128,128);
     fogo=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:new T.CanvasTexture(cv),transparent:true,blending:T.AdditiveBlending,depthWrite:false,depthTest:false}));
     fogo.visible=false;gp.add(fogo);
+    carregaReais();
   }catch(e){ren=null;}
+}
+// armas reais (dominio publico), guardadas no repositorio do jogo; enquanto nao chegam, valem as provisorias
+var REAIS='https://cdn.jsdelivr.net/gh/duelou1-dev/mira-viva@d8941151d88ad31f266c99e0e1669f4d50e1c5d9/modelos/';
+var REAL=[
+ {arq:'pistola.glb',boca:[0,.075,-.19],pos:[.075,-.13,-.34],fogo:.09},
+ {arq:'fuzil.glb',boca:[0,.096,-.71],pos:[.085,-.2,-.38],fogo:.14},
+ {arq:'precisao.glb',boca:[0,.031,-.745],pos:[.085,-.14,-.4],fogo:.2,luneta:[.086,-.143]}
+];
+function carregaReais(){
+  if(!T.GLTFLoader)return;
+  var ld=new T.GLTFLoader();
+  REAL.forEach(function(c,i){ld.load(REAIS+c.arq,function(gl){
+    try{var w=new T.Group();gl.scene.rotation.y=Math.PI;w.add(gl.scene);
+      gl.scene.traverse(function(o){if(o.material){o.material.envMapIntensity=1;o.frustumCulled=false;}});
+      if(c.luneta)luneta3D(w,c.luneta[0],c.luneta[1],mt(0x15171a,.85,.42),mt(0x04070b,.6,.15));
+      w.userData={boca:c.boca,pos:c.pos,fogo:c.fogo};w.visible=modelos[i].visible;gp.remove(modelos[i]);gp.add(w);modelos[i]=w;}catch(e){}
+  },undefined,function(){});});
 }
 function desenha3D(agora,W,H){
   if(!ren)return;
@@ -695,7 +717,7 @@ function quadro(agora){
   }else grande(null);
   if(avisoT&&agora>avisoT){$('aviso').style.opacity=0;avisoT=0;}
 }
-window.__mv={analisa:analisa,estado:function(){return {modo:modo,zona:zona,ok:!!(res&&res.ok),perto:!!(res&&res.perto),firmes:firmes,masc:!!masc,mascAlfa:mascAlfa,poseOk:poseOk,arma:ARMAS[ia].id,municao:municao[ia],fase:est&&est.fase,est:est,treino:treino,eu:eu,tres:!!ren};},atirar:atirar,trocar:trocar,t3:function(){return {ren:ren,cena:cena,cam:camG,gp:gp,modelos:modelos};}};
+window.__mv={analisa:analisa,estado:function(){return {modo:modo,zona:zona,ok:!!(res&&res.ok),perto:!!(res&&res.perto),firmes:firmes,masc:!!masc,mascAlfa:mascAlfa,poseOk:poseOk,arma:ARMAS[ia].id,municao:municao[ia],fase:est&&est.fase,est:est,treino:treino,eu:eu,tres:!!ren,reais:modelos.map(function(m){return !m.userData.rec&&m.children.length<12;})};},atirar:atirar,trocar:trocar,t3:function(){return {ren:ren,cena:cena,cam:camG,gp:gp,modelos:modelos};}};
 });
 </script>
 </body>

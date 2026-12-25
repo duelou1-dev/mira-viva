@@ -1,6 +1,19 @@
 import { DurableObject } from "cloudflare:workers";
 
-const HTML = __HTML__;
+// a pagina do jogo vem do repositorio publico do projeto; assim, atualizar a pagina nao exige republicar o servidor
+const EMBUTIDA = __HTML__;
+const ORIGEM = "https://raw.githubusercontent.com/duelou1-dev/mira-viva/main/src/index.html";
+let pagina = null, paginaEm = 0;
+async function html() {
+  if (EMBUTIDA) return EMBUTIDA;
+  const agora = Date.now();
+  if (pagina && agora - paginaEm < 30000) return pagina;
+  try {
+    const r = await fetch(ORIGEM, { cf: { cacheTtl: 30, cacheEverything: true } });
+    if (r.ok) { const t = await r.text(); if (t.indexOf("<!DOCTYPE html>") === 0) { pagina = t; paginaEm = agora; } }
+  } catch (e) {}
+  return pagina || "<!DOCTYPE html><meta charset=utf-8><title>Mira Viva</title><p style='font-family:sans-serif;padding:24px'>O Mira Viva está atualizando. Recarregue em instantes.</p>";
+}
 
 // dano por zona e intervalo minimo (ms) entre tiros aceitos, por arma
 const ARMAS = {
@@ -34,7 +47,7 @@ export default {
     const u = new URL(req.url);
     const p = u.pathname;
     if (p === "/" || p === "/index.html") {
-      return new Response(HTML, {
+      return new Response(await html(), {
         headers: {
           "content-type": "text/html; charset=utf-8",
           "cache-control": "no-cache",
