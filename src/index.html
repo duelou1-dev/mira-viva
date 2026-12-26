@@ -65,6 +65,14 @@ button,input{font-family:inherit}
 .chips button{height:36px;padding:0 12px;border-radius:9px;border:1px solid var(--linha);background:rgba(255,255,255,.06);color:var(--txt);font-size:14px;letter-spacing:.5px}
 .chips button.on{background:var(--cor);color:#14110a;border-color:var(--cor);font-weight:600}
 #ars{position:fixed;z-index:5}
+#ars .caixa{max-height:94vh;overflow:auto;-webkit-overflow-scrolling:touch}
+#ars h3.vagas{color:#fff;opacity:.85;border-top:1px solid var(--linha);padding-top:12px}
+.chips.abas{margin-top:10px}.chips.abas button{flex:1;padding:0 6px;font-size:13px}
+.stats{margin:12px 0 2px;display:grid;gap:5px}
+.st{display:grid;grid-template-columns:74px 1fr 92px;align-items:center;gap:8px;font-size:12px;letter-spacing:.5px}
+.st span{text-align:left;opacity:.7}.st em{font-style:normal;text-align:right;opacity:.9}
+.st i{display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}.st i b{display:block;height:100%;background:var(--cor);border-radius:3px}
+#bPecas{position:absolute;left:calc(10px + var(--sl));top:calc(98px + var(--st));height:32px;padding:0 12px;border-radius:9px;border:1px solid var(--linha);background:rgba(0,0,0,.45);color:var(--txt);font-size:13px;letter-spacing:1px}
 #baixa{position:absolute;inset:0;pointer-events:none;display:none;box-shadow:inset 0 0 90px 26px rgba(255,30,20,.7);animation:pulsa .85s ease-in-out infinite}
 #baixa.on{display:block}
 @keyframes pulsa{0%,100%{opacity:.35}50%{opacity:1}}
@@ -141,7 +149,7 @@ button,input{font-family:inherit}
       <h1>MIRA <b>VIVA</b></h1>
     </div>
     <p class="sub">Seu celular vira a arma. O lugar onde você está vira a arena.</p>
-    <span class="selo">VERSÃO DE TESTE 0.9</span>
+    <span class="selo">VERSÃO DE TESTE 1.0</span>
     <label class="campo" for="nome">SEU APELIDO</label>
     <input class="txt" id="nome" maxlength="14" autocomplete="off" placeholder="Jogador">
     <div class="sep"></div>
@@ -170,9 +178,9 @@ button,input{font-family:inherit}
 
 <div class="painel" id="ars">
   <div class="caixa">
-    <h2>ARSENAL · MIRA DE CADA ARMA</h2>
+    <h2>ARSENAL</h2>
     <div id="arsL"></div>
-    <p>A mira escolhida aparece na arma e muda a aproximação e o retículo quando você toca em MIRAR.</p>
+    <p id="arsD"></p>
     <button class="bt" id="arsB" type="button">PRONTO</button>
   </div>
 </div>
@@ -200,6 +208,7 @@ button,input{font-family:inherit}
   <button class="rd" id="troca" type="button">TROCAR<br>ARMA</button>
   <button class="rd" id="bMira" type="button">MIRAR</button>
   <button id="sair" type="button">SAIR</button>
+  <button id="bPecas" type="button">ARSENAL</button>
 
   <div class="painel" id="pSala">
     <div class="caixa">
@@ -236,6 +245,33 @@ var ARMAS=[
 var NOME_ZONA={cabeca:'CABEÇA',tronco:'TRONCO',membro:'MEMBRO'};
 function $(id){return document.getElementById(id);}
 var cam=$('cam'),fx=$('fx'),g=fx.getContext('2d');
+
+/* ---------- pecas: cada uma muda os numeros da arma; no maximo 3 por arma, uma por tipo ---------- */
+var VAGAS=3;
+var PECAS={
+ sil:{s:'CANO',n:'SILENCIADOR',a:[0,1,2],d:'Tiro abafado e sem clarão. −10% de dano e de coice.',dano:.9,cs:.9,sil:1},
+ freio:{s:'CANO',n:'FREIO DE BOCA',a:[0,1,2],d:'−30% de coice. A mira abre um pouco mais.',cs:.7,ab:1.15},
+ longo:{s:'CANO',n:'CANO LONGO',a:[1,2],d:'+10% de dano. Mirar fica mais lento e o coice sobe.',dano:1.1,ads:1.25,cs:1.1},
+ ext:{s:'CARREGADOR',n:'ESTENDIDO',a:[0,1,2],d:'+50% de munição. Recarga 20% mais lenta.',pente:1.5,rec:1.2},
+ rap:{s:'CARREGADOR',n:'TROCA RÁPIDA',a:[0,1,2],d:'Recarga 30% mais rápida. −15% de munição.',rec:.7,pente:.85},
+ leve:{s:'CORONHA',n:'LEVE',a:[1,2],d:'Mirar 30% mais rápido. +15% de coice.',ads:.7,cs:1.15},
+ pesada:{s:'CORONHA',n:'PESADA',a:[1,2],d:'−20% de coice. Mirar fica mais lento.',cs:.8,cl:.8,ads:1.2},
+ vert:{s:'EMPUNHADURA',n:'VERTICAL',a:[1],d:'−22% de coice para cima.',cs:.78},
+ ang:{s:'EMPUNHADURA',n:'ANGULADA',a:[1],d:'A rajada abre 30% menos.',ab:.7,cl:.8},
+ borr:{s:'EMPUNHADURA',n:'EMBORRACHADA',a:[0],d:'−15% de coice.',cs:.85,cl:.85},
+ gat:{s:'GATILHO',n:'GATILHO LEVE',a:[0,1],d:'Atira 12% mais rápido. A mira abre um pouco mais.',cad:.88,ab:1.12}
+};
+var ORDEM=['CANO','CARREGADOR','CORONHA','EMPUNHADURA','GATILHO'];
+var BASE=JSON.parse(JSON.stringify(ARMAS)),pecas=[[],[],[]];
+try{var sp0=JSON.parse(localStorage.getItem('mv-pecas')||'null');if(sp0&&sp0.length===3)pecas=sp0.map(function(l,i){var u={};return (l||[]).filter(function(id){var q=PECAS[id];if(!q||q.a.indexOf(i)<0||u[q.s])return false;u[q.s]=1;return true;}).slice(0,VAGAS);});}catch(e){}
+function recalc(){
+  ARMAS.forEach(function(a,i){var b=BASE[i],m={dano:1,cs:1,cl:1,ab:1,ads:1,pente:1,rec:1,cad:1},sil=false;
+    pecas[i].forEach(function(id){var q=PECAS[id],k;for(k in m)if(q[k])m[k]*=q[k];if(q.sil)sil=true;});
+    a.pente=Math.max(1,Math.round(b.pente*m.pente));a.tiro=Math.round(b.tiro*m.cad);a.recarga=Math.round(b.recarga*m.rec);
+    a.dano={cabeca:Math.round(b.dano.cabeca*m.dano),tronco:Math.round(b.dano.tronco*m.dano),membro:Math.round(b.dano.membro*m.dano)};
+    a.m=m;a.sil=sil;});
+}
+recalc();
 
 /* ---------- estado ---------- */
 var modo=null,ws=null,est=null,eu=0,pose=null,poseOk=false,ocupado=false,rodando=false;
@@ -291,7 +327,7 @@ function tom(f1,f2,dur,vol,tipo){
   o.connect(v);v.connect(ac.destination);o.start(t);o.stop(t+dur);}catch(e){}
 }
 var SOM_URL='',bufs={},sonsPedidos=false,mestre=null;
-var SOM_LISTA='p1 p2 p3 pcauda f1 f2 f3 f4 fcauda s1 s2 longe1 longe2 p_sai p_entra p_ferro f_sai f_entra f_ferro s_sai s_entra s_ferro seco caps1 caps2 saca'.split(' ');
+var SOM_LISTA='p1 p2 p3 pcauda f1 f2 f3 f4 fcauda s1 s2 longe1 longe2 p_sai p_entra p_ferro f_sai f_entra f_ferro s_sai s_entra s_ferro seco caps1 caps2 saca psil fsil ssil'.split(' ');
 function carregaSons(){
   if(sonsPedidos||!ac)return;sonsPedidos=true;SOM_URL=REAIS.replace('/modelos/','/sons/');
   try{mestre=ac.createDynamicsCompressor();mestre.connect(ac.destination);}catch(e){mestre=null;}
@@ -306,6 +342,7 @@ function toca(n,vol,atraso,tom){
 var PRE={pistola:'p',fuzil:'f',precisao:'s'};
 var som={
   tiro:function(){var a=ARMAS[ia].id,r1=1+Math.floor(Math.random()*3);
+    if(ARMAS[ia].sil&&toca(PRE[a]+'sil',.85)){if(a==='precisao')toca('s_ferro',.8,.3);toca('caps'+(1+(r1&1)),.45,a==='precisao'?.95:.42);return;}
     if(a==='pistola'&&toca('p'+r1,.9)){toca('pcauda',.3);toca('caps'+(1+(r1&1)),.5,.45);return;}
     if(a==='fuzil'&&toca('f'+(1+Math.floor(Math.random()*4)),1)){toca('fcauda',.45);toca('caps'+(1+(r1&1)),.35,.4);return;}
     if(a==='precisao'&&toca('s'+(1+(r1&1)),1)){toca('s_ferro',.8,.3);toca('caps'+(1+(r1&1)),.6,.95);return;}
@@ -468,10 +505,10 @@ function inicia3D(){
   }catch(e){ren=null;}
 }
 // armas reais (dominio publico), guardadas no repositorio do jogo; enquanto nao chegam, valem as provisorias
-var REAIS='https://cdn.jsdelivr.net/gh/duelou1-dev/mira-viva@92b17a4b7eb661cbb15e895b352d0e36f3a5898b/modelos/';
+var REAIS='https://cdn.jsdelivr.net/gh/duelou1-dev/mira-viva@4e0ed441cfc81a9d027a386a37432845f4ad580e/modelos/';
 var REAL=[
- {arq:'pistola.glb',jan:[.013,.078,-.07],boca:[0,.075,-.19],pos:[0,-.1,-.4],fogo:.09,trilho:[.089,.02],ferro:.091},
- {arq:'fuzil.glb',jan:[.022,.092,-.2],osso:'SLIDE',curso:.07,boca:[0,.096,-.71],pos:[0,-.2,-.19],adsZ:-.27,fogo:.14,trilho:[.141,-.168],ferro:.146},
+ {arq:'pistola.glb',ext:[.026,.03,.036,-.082,.052,.22],jan:[.013,.078,-.07],boca:[0,.075,-.19],pos:[0,-.1,-.4],fogo:.09,trilho:[.089,.02],ferro:.091},
+ {arq:'fuzil.glb',punho:[-.012,-.37],ext:[.027,.07,.04,-.225,-.262,.55],jan:[.022,.092,-.2],osso:'SLIDE',curso:.07,boca:[0,.096,-.71],pos:[0,-.2,-.19],adsZ:-.27,fogo:.14,trilho:[.141,-.168],ferro:.146},
  {arq:'precisao.glb',jan:[.022,.034,-.16],osso:'BOLT',curso:.09,boca:[0,.031,-.745],pos:[0,-.094,-.36],fogo:.2,trilho:[.051,-.143],ferro:.056}
 ];
 // maos de luva segurando cada arma (modelo liso de uso livre), posadas por arma
@@ -512,6 +549,20 @@ function fazMao(T,cena,S,c){
   pu.quaternion.copy(qd);pu.position.copy(pw).add(dir.clone().multiplyScalar(-.004));pu.scale.z=.86;g.add(pu);
   return g;
 }
+function aplicaPecas(i){
+  var w=modelos[i],c=w&&w.userData.real;if(!c)return;
+  if(w.userData.pc3)w.remove(w.userData.pc3);var gq=new T.Group();w.userData.pc3=gq;w.add(gq);
+  var aco=mt(0x1b1d20,.9,.4),bz=c.boca,ex=0;
+  pecas[i].forEach(function(id){
+    if(id==='sil'){var L=i===0?.11:.15;ci(gq,.0165,.0165,L,aco,bz[0],bz[1],bz[2]-L/2+.01,20);ex=L;}
+    else if(id==='freio'){ci(gq,.0135,.0135,.045,aco,bz[0],bz[1],bz[2]-.018,16);ex=.04;}
+    else if(id==='longo'){ci(gq,.0085,.0085,.11,aco,bz[0],bz[1],bz[2]-.05,14);ex=.1;}
+    else if(id==='vert'&&c.punho){ci(gq,.013,.011,.085,aco,0,c.punho[0],c.punho[1],14,'y');}
+    else if(id==='ang'&&c.punho){cx(gq,.026,.03,.09,aco,0,c.punho[0]+.02,c.punho[1],.5);}
+    else if(id==='ext'&&c.ext){cx(gq,c.ext[0],c.ext[1],c.ext[2],aco,0,c.ext[3],c.ext[4],c.ext[5]);}
+  });
+  w.userData.bocaZ=ex;
+}
 function carregaReais(){
   if(!T.GLTFLoader)return;
   var ld=new T.GLTFLoader();
@@ -521,7 +572,7 @@ function carregaReais(){
       w.userData={boca:c.boca,pos:c.pos,fogo:c.fogo,real:c};
       // pecas que se mexem: ferrolho e carregador (posicao de repouso e posicao deslocada)
       try{w.updateMatrixWorld(true);var acha=function(n,dx,dy,dz){var o=gl.scene.getObjectByName(n);if(!o||!o.parent)return null;var a=o.position.clone(),b=o.getWorldPosition(new T.Vector3());b.x+=dx;b.y+=dy;b.z+=dz;o.parent.worldToLocal(b);return {o:o,a:a,b:b};};
-        if(c.osso)w.userData.osso=acha(c.osso,0,0,c.curso);w.userData.pente=acha('MAGAZINE',0,-.13,.02);}catch(e2){}w.visible=modelos[i].visible;gp.remove(modelos[i]);gp.add(w);modelos[i]=w;aplicaOptica(i);
+        if(c.osso)w.userData.osso=acha(c.osso,0,0,c.curso);w.userData.pente=acha('MAGAZINE',0,-.13,.02);}catch(e2){}w.visible=modelos[i].visible;gp.remove(modelos[i]);gp.add(w);modelos[i]=w;aplicaOptica(i);aplicaPecas(i);
       ['R','L'].forEach(function(S){ld.load(REAIS+'mao'+S+'.glb',function(gm){try{var m=fazMao(T,gm.scene,S,MAOS[i][S]);m.userData.rec=MAOS[i][S].rec;w.add(m);w.userData['mao'+S]=m;}catch(e3){}},undefined,function(){});});}catch(e){}
   },undefined,function(){});});
 }
@@ -538,7 +589,7 @@ function desenha3D(agora,W,H){
   if(recarregando){var tr=(agora-recIni)/(recFim-recIni);tr=tr<0?0:tr>1?1:tr;ky-=Math.sin(Math.PI*tr)*.035;rz=Math.sin(Math.PI*tr)*.1;rxr=Math.sin(Math.PI*tr)*.2;}
   coice*=.82;if(coice<.002)coice=0;
   var t=agora/1000,fxp=W<H?.6:1,am=u.ads||u.pos,rl=u.real?0:1;
-  adsT+=((mirando?1:0)-adsT)*.28;if(adsT<.002)adsT=0;
+  adsT+=((mirando?1:0)-adsT)*Math.min(.6,.28/ARMAS[ia].m.ads);if(adsT<.002)adsT=0;
   var bal=1-adsT*.85;
   gp.position.set((u.pos[0]*fxp)*(1-adsT)+am[0]*adsT+Math.sin(t*1.3)*.0018*bal,u.pos[1]+(am[1]-u.pos[1])*adsT+ky+Math.sin(t*2.1)*.0015*bal+coice*.006*bal,u.pos[2]+(am[2]-u.pos[2])*adsT+coice*.035);
   gp.rotation.set(.02*rl+coice*.11*(1-adsT*.7)+rxr,.09*rl*(1-adsT),rz);
@@ -551,7 +602,7 @@ function desenha3D(agora,W,H){
   if(u.maoL&&u.maoL.userData.rec){var km=recarregando?Math.min(1,Math.sin(Math.PI*Math.min(1,(agora-recIni)/(recFim-recIni)))*1.5):0,rc=u.maoL.userData.rec;u.maoL.position.set(rc[0]*km,rc[1]*km,rc[2]*km);}
   if(u.pente){var kp=recarregando?Math.min(1,Math.sin(Math.PI*Math.min(1,(agora-recIni)/(recFim-recIni)))*1.6):0;u.pente.o.position.lerpVectors(u.pente.a,u.pente.b,kp);}
   gp.visible=!(mirando&&optica().tubo&&adsT>.8);
-  if(clarT>agora){fogo.visible=true;fogo.position.set(u.boca[0],u.boca[1],u.boca[2]);var e=u.fogo*(.8+Math.random()*.5);fogo.scale.set(e,e,e);fogo.rotation.z=Math.random()*6.28;
+  if(clarT>agora){fogo.visible=true;fogo.position.set(u.boca[0],u.boca[1],u.boca[2]-(u.bocaZ||0));var e=u.fogo*(.8+Math.random()*.5);fogo.scale.set(e,e,e);fogo.rotation.z=Math.random()*6.28;
     fogo2.visible=true;fogo2.position.copy(fogo.position);fogo2.scale.set(e*2.1,e*.38,e);fogo2.rotation.z=Math.random()*3.14;luzF.position.copy(fogo.position);luzF.intensity=3;}else{fogo.visible=false;fogo2.visible=false;luzF.intensity=0;}
   var i,o,d;
   for(i=0;i<caps.length;i++){o=caps[i];if(!o.visible)continue;d=o.userData;d.t++;d.v.y-=.0011;o.position.add(d.v);o.rotation.x+=.5;o.rotation.z+=.37;if(d.t>42)o.visible=false;}
@@ -688,7 +739,7 @@ function efeitoTiro(a){
   if(!ren)return;var u=modelos[ia].userData,c=u.real,i,o;
   var solta=function(){if(!c||!c.jan)return;for(i=0;i<caps.length;i++){o=caps[i];if(o.visible)continue;o.visible=true;o.position.set(c.jan[0],c.jan[1],c.jan[2]);o.userData.t=0;o.userData.v.set(.0035+Math.random()*.003,.008+Math.random()*.004,(Math.random()-.3)*.004);break;}};
   if(a.id==='precisao')setTimeout(solta,520);else solta();
-  for(i=0;i<fums.length;i++){o=fums[i];if(o.visible)continue;o.visible=true;o.userData.t=0;o.position.set(u.boca[0],u.boca[1],u.boca[2]);o.rotation.z=Math.random()*6.28;break;}
+  for(i=0;i<fums.length;i++){o=fums[i];if(o.visible)continue;o.visible=true;o.userData.t=0;o.position.set(u.boca[0],u.boca[1],u.boca[2]-(u.bocaZ||0));o.rotation.z=Math.random()*6.28;break;}
 }
 function efeitoAcerto(z,dano,fatal){
   var W=window.innerWidth,H=window.innerHeight,cor=fatal?'#ff4d3d':z==='cabeca'?'#ffc23a':'#ffffff',n=fatal?26:z==='cabeca'?20:13,i,a,v;
@@ -769,18 +820,18 @@ function atirar(){
   if(!podeAtirar()||agora-ultimoTiro<a.tiro)return;
   if(municao[ia]<=0){som.seco();recarregar();return;}
   ultimoTiro=agora;municao[ia]--;$('mN').textContent=municao[ia];som.tiro();vibra(a.id==='precisao'?60:25);
-  coice=a.coice;clarT=agora+55;efeitoTiro(a);
+  coice=a.coice*a.m.cs;if(!a.sil)clarT=agora+55;efeitoTiro(a);
   // o tiro cai onde a mira esta (ela sobe com o coice), com uma abertura que cresce na rajada e com o celular em movimento
   var rc=RC[a.id],kk=Math.min(window.innerWidth,window.innerHeight)/390,esp=(abre+movS*.28)*(mirando?.45:1)*kk,an=Math.random()*6.283,rr=Math.sqrt(Math.random())*esp,d0=miraDesl();
   var tx=d0[0]+Math.cos(an)*rr,ty=d0[1]+Math.sin(an)*rr,z=zonaTiro(tx,ty);
-  recY=Math.min(170*kk,recY+rc.s*kk*(mirando?.55:1));recX=Math.max(-40*kk,Math.min(40*kk,recX+(Math.random()-.5)*2*rc.l*kk));abre=Math.min(42,abre+rc.a);
+  recY=Math.min(170*kk,recY+rc.s*a.m.cs*kk*(mirando?.55:1));recX=Math.max(-40*kk,Math.min(40*kk,recX+(Math.random()-.5)*2*rc.l*a.m.cl*kk));abre=Math.min(42,abre+rc.a*a.m.ab);
   if(modo==='treino'&&!z)acertaAlvo(tx,ty);
   if(modo==='treino'){
     treino.tiros++;
     if(z){treino.acertos++;treino.vida-=a.dano[z];acertou(z,a.dano[z],treino.vida<=0);
       if(treino.vida<=0){treino.abates++;treino.vida=VIDA;}
       barra('bEle','vEle',treino.vida);txtTreino();}
-  }else if(ws&&ws.readyState===1){ws.send(JSON.stringify({t:'tiro',arma:a.id,zona:z}));}
+  }else if(ws&&ws.readyState===1){ws.send(JSON.stringify({t:'tiro',arma:a.id,zona:z,pecas:pecas[ia]}));}
   if(municao[ia]===0)setTimeout(recarregar,300);
 }
 function acertou(z,dano,fatal){
@@ -907,17 +958,34 @@ var tutI=0;
 function tut(i){tutI=i;$('tutN').textContent=(i+1)+' DE '+TUT.length;$('tutT').textContent=TUT[i][0];$('tutP').textContent=TUT[i][1];$('tutB').textContent=i<TUT.length-1?'PRÓXIMO':'ENTENDI';$('tut').classList.add('on');}
 $('tutB').onclick=function(){if(tutI<TUT.length-1)tut(tutI+1);else{$('tut').classList.remove('on');try{localStorage.setItem('mv-tut','1');}catch(e){}}};
 $('bComo').onclick=function(){tut(0);};
+var arsSel=0,arsDesc='';
+function salvaPecas(i){try{localStorage.setItem('mv-pecas',JSON.stringify(pecas));}catch(e){}recalc();if(ren)aplicaPecas(i);municao[i]=Math.min(municao[i],ARMAS[i].pente);if(rodando)hudArma();}
 function arsenal(){
-  var L=$('arsL');L.textContent='';
-  ARMAS.forEach(function(a,i){
-    var h=document.createElement('h3');h.textContent=a.nome;var sm=document.createElement('small');sm.textContent=a.tipo;h.appendChild(sm);L.appendChild(h);
-    var d=document.createElement('div');d.className='chips';
-    PODE[i].forEach(function(id){var b=document.createElement('button');b.type='button';b.textContent=OPT[id].nome;if(sel[i]===id)b.className='on';
-      b.onclick=function(){sel[i]=id;try{localStorage.setItem('mv-opt',JSON.stringify(sel));}catch(e){}aplicaOptica(i);arsenal();};d.appendChild(b);});
-    L.appendChild(d);
-  });
+  var L=$('arsL'),i=arsSel,a=ARMAS[i],el=function(t,c,x){var o=document.createElement(t);if(c)o.className=c;if(x!==undefined)o.textContent=x;return o;};
+  L.textContent='';
+  var ab=el('div','chips abas');ARMAS.forEach(function(w,k){var b=el('button',k===i?'on':'',w.nome);b.type='button';b.onclick=function(){arsSel=k;arsDesc='';arsenal();};ab.appendChild(b);});L.appendChild(ab);
+  var st=el('div','stats'),lin=function(n,v,t){var r=el('div','st');r.appendChild(el('span','',n));var bb=el('i');var f=el('b');f.style.width=Math.round(Math.max(.05,Math.min(1,v))*100)+'%';bb.appendChild(f);r.appendChild(bb);r.appendChild(el('em','',t));st.appendChild(r);};
+  lin('DANO',a.dano.tronco/77,a.dano.tronco+' no tronco');
+  lin('CADÊNCIA',95/a.tiro,(1000/a.tiro).toFixed(1).replace('.',',')+' tiros/s');
+  lin('CONTROLE',1-RC[a.id].s*a.m.cs/100,Math.round((1-RC[a.id].s*a.m.cs/100)*100)+'%');
+  lin('MIRAR',.6/a.m.ads,a.m.ads<1?'rápido':a.m.ads>1?'lento':'normal');
+  lin('PENTE',a.pente/36,a.pente+' tiros');
+  lin('RECARGA',1100/a.recarga,(a.recarga/1000).toFixed(1).replace('.',',')+' s');
+  L.appendChild(st);
+  var grupo=function(tit,itens){L.appendChild(el('h3','',tit));var d=el('div','chips');itens.forEach(function(it){var b=el('button',it.on?'on':'',it.n);b.type='button';b.onclick=it.f;d.appendChild(b);});L.appendChild(d);};
+  grupo('MIRA',PODE[i].map(function(id){return {n:OPT[id].nome,on:sel[i]===id,f:function(){sel[i]=id;try{localStorage.setItem('mv-opt',JSON.stringify(sel));}catch(e){}if(ren)aplicaOptica(i);arsDesc='';arsenal();}};}));
+  L.appendChild(el('h3','vagas','PEÇAS '+pecas[i].length+'/'+VAGAS));
+  ORDEM.forEach(function(sl){var ids=Object.keys(PECAS).filter(function(id){return PECAS[id].s===sl&&PECAS[id].a.indexOf(i)>=0;});if(!ids.length)return;
+    grupo(sl,ids.map(function(id){var q=PECAS[id],tem=pecas[i].indexOf(id)>=0;return {n:q.n,on:tem,f:function(){
+      if(tem){pecas[i].splice(pecas[i].indexOf(id),1);arsDesc='';}
+      else{var mesmo=pecas[i].filter(function(x){return PECAS[x].s===sl;})[0];
+        if(!mesmo&&pecas[i].length>=VAGAS){arsDesc='Limite de '+VAGAS+' peças por arma. Tire uma para colocar outra.';arsenal();return;}
+        if(mesmo)pecas[i].splice(pecas[i].indexOf(mesmo),1);pecas[i].push(id);arsDesc=q.n+': '+q.d;}
+      salvaPecas(i);arsenal();}};}));});
+  $('arsD').textContent=arsDesc||'Toque numa peça para colocar ou tirar. Cada uma muda os números da arma.';
 }
 $('bArs').onclick=function(){arsenal();$('ars').classList.add('on');};
+botao('bPecas',function(){if(modo==='duelo'&&est&&est.fase==='luta'){aviso('Arsenal só entre as rodadas','#ffb21a',900);return;}segurando=false;arsDesc='';arsSel=ia;arsenal();$('ars').classList.add('on');});
 $('arsB').onclick=function(){$('ars').classList.remove('on');};
 try{if(!localStorage.getItem('mv-tut'))tut(0);}catch(e){}
 
@@ -990,7 +1058,7 @@ function quadro(agora){
   }else grande(null);
   if(avisoT&&agora>avisoT){$('aviso').style.opacity=0;avisoT=0;}
 }
-window.__mv={posAlvos:function(){return alvosV.map(function(a){return posAlvo(a,window.innerWidth,window.innerHeight);});},centra:function(){if(alvosV[0]){alvosV[0].y=angY;alvosV[0].p=angP;alvosV[0].v=0;alvosV[0].t=performance.now();}},analisa:analisa,estado:function(){return {pontos:pontos,rec:[recX,recY,abre],movOk:movOk,alvosV:alvosV.length,luz:luzV,alvo:!!window.__alvo,sons:Object.keys(bufs).length,maos:modelos?modelos.map(function(m){return (m.userData.maoR?1:0)+(m.userData.maoL?1:0);}):[],modo:modo,zona:zona,ok:!!(res&&res.ok),perto:!!(res&&res.perto),firmes:firmes,masc:!!masc,mascAlfa:mascAlfa,poseOk:poseOk,arma:ARMAS[ia].id,municao:municao[ia],fase:est&&est.fase,est:est,treino:treino,eu:eu,tres:!!ren,mirando:mirando,opt:sel.slice(),reais:modelos.map(function(m){return !m.userData.rec&&m.children.length<12;})};},atirar:atirar,trocar:trocar,t3:function(){return {ren:ren,cena:cena,cam:camG,gp:gp,modelos:modelos};}};
+window.__mv={posAlvos:function(){return alvosV.map(function(a){return posAlvo(a,window.innerWidth,window.innerHeight);});},centra:function(){if(alvosV[0]){alvosV[0].y=angY;alvosV[0].p=angP;alvosV[0].v=0;alvosV[0].t=performance.now();}},analisa:analisa,estado:function(){return {pecas:pecas,arm:ARMAS.map(function(a){return [a.pente,a.tiro,a.recarga,a.dano.tronco,a.sil];}),pontos:pontos,rec:[recX,recY,abre],movOk:movOk,alvosV:alvosV.length,luz:luzV,alvo:!!window.__alvo,sons:Object.keys(bufs).length,maos:modelos?modelos.map(function(m){return (m.userData.maoR?1:0)+(m.userData.maoL?1:0);}):[],modo:modo,zona:zona,ok:!!(res&&res.ok),perto:!!(res&&res.perto),firmes:firmes,masc:!!masc,mascAlfa:mascAlfa,poseOk:poseOk,arma:ARMAS[ia].id,municao:municao[ia],fase:est&&est.fase,est:est,treino:treino,eu:eu,tres:!!ren,mirando:mirando,opt:sel.slice(),reais:modelos.map(function(m){return !m.userData.rec&&m.children.length<12;})};},atirar:atirar,trocar:trocar,t3:function(){return {ren:ren,cena:cena,cam:camG,gp:gp,modelos:modelos};}};
 });
 </script>
 </body>

@@ -21,6 +21,43 @@ const ARMAS = {
   fuzil: { d: { cabeca: 30, tronco: 18, membro: 11 }, i: 85 },
   precisao: { d: { cabeca: 100, tronco: 70, membro: 40 }, i: 1100 }
 };
+// pecas das armas: tipo (um por arma), armas que aceitam, e o que mudam no dano e no intervalo entre tiros
+const VAGAS = 3;
+const PECAS = {
+  sil: { s: "cano", a: ["pistola", "fuzil", "precisao"], dano: 0.9 },
+  freio: { s: "cano", a: ["pistola", "fuzil", "precisao"] },
+  longo: { s: "cano", a: ["fuzil", "precisao"], dano: 1.1 },
+  ext: { s: "pente", a: ["pistola", "fuzil", "precisao"] },
+  rap: { s: "pente", a: ["pistola", "fuzil", "precisao"] },
+  leve: { s: "coronha", a: ["fuzil", "precisao"] },
+  pesada: { s: "coronha", a: ["fuzil", "precisao"] },
+  vert: { s: "punho", a: ["fuzil"] },
+  ang: { s: "punho", a: ["fuzil"] },
+  borr: { s: "punho", a: ["pistola"] },
+  gat: { s: "gatilho", a: ["pistola", "fuzil"], cad: 0.88 }
+};
+// confere as pecas enviadas e devolve dano e intervalo da arma; lista invalida vale como arma sem pecas
+function numeros(nome, lista) {
+  const id = ARMAS[nome] ? nome : "pistola";
+  const base = ARMAS[id];
+  let dano = 1, cad = 1;
+  if (Array.isArray(lista) && lista.length <= VAGAS) {
+    const usados = {};
+    let ok = true, d = 1, c = 1;
+    for (const x of lista) {
+      const q = typeof x === "string" ? PECAS[x] : null;
+      if (!q || q.a.indexOf(id) < 0 || usados[q.s]) { ok = false; break; }
+      usados[q.s] = true;
+      if (q.dano) d *= q.dano;
+      if (q.cad) c *= q.cad;
+    }
+    if (ok) { dano = d; cad = c; }
+  }
+  return {
+    i: base.i * cad,
+    d: { cabeca: Math.round(base.d.cabeca * dano), tronco: Math.round(base.d.tronco * dano), membro: Math.round(base.d.membro * dano) }
+  };
+}
 const VIDA = 100;
 const META = 3;                 // rodadas para vencer a partida
 const CONTAGEM = 3600;          // ms da contagem 3-2-1
@@ -251,7 +288,7 @@ export class Sala extends DurableObject {
 
     if (m.t === "tiro") {
       if (s.fase !== "luta" || !outro || outro.fora) return;
-      const arma = ARMAS[m.arma] || ARMAS.pistola;
+      const arma = numeros(m.arma, m.pecas);
       const agora = Date.now();
       if (agora - a.ultimo < arma.i) return;
       a.ultimo = agora;
