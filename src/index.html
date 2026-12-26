@@ -149,7 +149,7 @@ button,input{font-family:inherit}
       <h1>MIRA <b>VIVA</b></h1>
     </div>
     <p class="sub">Seu celular vira a arma. O lugar onde você está vira a arena.</p>
-    <span class="selo">VERSÃO DE TESTE 1.1</span>
+    <span class="selo" id="selo">VERSÃO DE TESTE</span>
     <label class="campo" for="nome">SEU APELIDO</label>
     <input class="txt" id="nome" maxlength="14" autocomplete="off" placeholder="Jogador">
     <div class="sep"></div>
@@ -235,6 +235,8 @@ button,input{font-family:inherit}
 window.addEventListener('DOMContentLoaded',function(){
 'use strict';
 var MP='https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/';
+// numero desta versao: o aplicativo instalado confere sozinho se existe uma mais nova e troca sem precisar reinstalar
+var BUILD=12,VERSAO='1.2';
 var VIDA=100;
 // nomes inventados; dano, cadencia e pente de cada arma (o servidor confere dano e cadencia)
 var ARMAS=[
@@ -918,12 +920,22 @@ function entraTreino(){
 function entraDuelo(codigo){
   prepara().then(function(){modo='duelo';est=null;$('codigo').textContent=codigo;painel('pSala');mostraJogo();conecta(codigo);}).catch(function(){});
 }
+var novaBuild=0;
+function aplicaAtualizacao(){
+  if(!novaBuild||rodando)return;
+  try{var u=+sessionStorage.getItem('mv-rec')||0;if(Date.now()-u<120000)return;sessionStorage.setItem('mv-rec',String(Date.now()));sessionStorage.setItem('mv-novo','1');}catch(e){}
+  location.reload();
+}
+function confereVersao(){
+  try{fetch('/?_='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(t){var m=/var BUILD=(\d+)/.exec(t);if(m&&+m[1]>BUILD){novaBuild=+m[1];aplicaAtualizacao();}}).catch(function(){});}catch(e){}
+}
 function sair(semAviso){
   rodando=false;modo=null;est=null;clearInterval(pingT);
   if(ws){var w=ws;ws=null;try{if(!semAviso&&w.readyState===1)w.send(JSON.stringify({t:'sair'}));w.close();}catch(e){}}
   fechaCamera();try{if(trava){trava.release();trava=null;}}catch(e){}
   cam.style.transform='';zm=1;luneta(false);grande(null);painel(null);$('jogo').classList.remove('on');$('inicio').classList.add('on');
   if(ren){try{ren.clear();}catch(e){}}g.clearRect(0,0,fx.width,fx.height);
+  setTimeout(function(){if(novaBuild)aplicaAtualizacao();else confereVersao();},400);
 }
 function ocupa(b,sim){b.disabled=sim;}
 $('bTreino').onclick=function(){entraTreino();};
@@ -954,7 +966,11 @@ tq.addEventListener('pointerup',solta);tq.addEventListener('pointercancel',solta
 tq.addEventListener('contextmenu',function(e){e.preventDefault();});
 try{var n0=localStorage.getItem('mv-nome');if(n0)$('nome').value=n0;}catch(e){}
 $('nome').addEventListener('input',function(){try{localStorage.setItem('mv-nome',this.value);}catch(e){}});
-document.addEventListener('visibilitychange',function(){if(!document.hidden&&rodando&&cam.srcObject)cam.play().catch(function(){});});
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&rodando&&cam.srcObject)cam.play().catch(function(){});if(!document.hidden)confereVersao();});
+window.addEventListener('pageshow',function(){confereVersao();});
+setInterval(function(){if(!document.hidden&&!rodando)confereVersao();},180000);
+$('selo').textContent='VERSÃO DE TESTE '+VERSAO;
+try{if(sessionStorage.getItem('mv-novo')){sessionStorage.removeItem('mv-novo');$('selo').textContent='ATUALIZADO · VERSÃO '+VERSAO;}}catch(e){}
 
 /* ---------- como jogar ---------- */
 var TUT=[
@@ -1071,7 +1087,7 @@ function quadro(agora){
   }else grande(null);
   if(avisoT&&agora>avisoT){$('aviso').style.opacity=0;avisoT=0;}
 }
-window.__mv={posAlvos:function(){return alvosV.map(function(a){return posAlvo(a,window.innerWidth,window.innerHeight);});},centra:function(){if(alvosV[0]){alvosV[0].y=angY;alvosV[0].p=angP;alvosV[0].v=0;alvosV[0].t=performance.now();}},analisa:analisa,estado:function(){return {zoomDet:detZoom,esc:res&&res.esc,pecas:pecas,arm:ARMAS.map(function(a){return [a.pente,a.tiro,a.recarga,a.dano.tronco,a.sil];}),pontos:pontos,rec:[recX,recY,abre],movOk:movOk,alvosV:alvosV.length,luz:luzV,alvo:!!window.__alvo,sons:Object.keys(bufs).length,maos:modelos?modelos.map(function(m){return (m.userData.maoR?1:0)+(m.userData.maoL?1:0);}):[],modo:modo,zona:zona,ok:!!(res&&res.ok),perto:!!(res&&res.perto),firmes:firmes,masc:!!masc,mascAlfa:mascAlfa,poseOk:poseOk,arma:ARMAS[ia].id,municao:municao[ia],fase:est&&est.fase,est:est,treino:treino,eu:eu,tres:!!ren,mirando:mirando,opt:sel.slice(),reais:modelos.map(function(m){return !m.userData.rec&&m.children.length<12;})};},atirar:atirar,trocar:trocar,t3:function(){return {ren:ren,cena:cena,cam:camG,gp:gp,modelos:modelos};}};
+window.__mv={posAlvos:function(){return alvosV.map(function(a){return posAlvo(a,window.innerWidth,window.innerHeight);});},centra:function(){if(alvosV[0]){alvosV[0].y=angY;alvosV[0].p=angP;alvosV[0].v=0;alvosV[0].t=performance.now();}},analisa:analisa,estado:function(){return {build:BUILD,novaBuild:novaBuild,zoomDet:detZoom,esc:res&&res.esc,pecas:pecas,arm:ARMAS.map(function(a){return [a.pente,a.tiro,a.recarga,a.dano.tronco,a.sil];}),pontos:pontos,rec:[recX,recY,abre],movOk:movOk,alvosV:alvosV.length,luz:luzV,alvo:!!window.__alvo,sons:Object.keys(bufs).length,maos:modelos?modelos.map(function(m){return (m.userData.maoR?1:0)+(m.userData.maoL?1:0);}):[],modo:modo,zona:zona,ok:!!(res&&res.ok),perto:!!(res&&res.perto),firmes:firmes,masc:!!masc,mascAlfa:mascAlfa,poseOk:poseOk,arma:ARMAS[ia].id,municao:municao[ia],fase:est&&est.fase,est:est,treino:treino,eu:eu,tres:!!ren,mirando:mirando,opt:sel.slice(),reais:modelos.map(function(m){return !m.userData.rec&&m.children.length<12;})};},atirar:atirar,trocar:trocar,t3:function(){return {ren:ren,cena:cena,cam:camG,gp:gp,modelos:modelos};}};
 });
 </script>
 </body>
