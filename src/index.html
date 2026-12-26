@@ -133,6 +133,7 @@ button,input{font-family:inherit}
   .rd{width:54px;height:54px}#recarga{top:calc(56px + var(--st))}#troca{top:calc(116px + var(--st))}#bMira{top:calc(176px + var(--st))}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (display-mode:standalone) and (orientation:portrait){:root{--st:calc(env(safe-area-inset-top,0px) + 14px)}}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js" defer></script>
@@ -236,7 +237,7 @@ window.addEventListener('DOMContentLoaded',function(){
 'use strict';
 var MP='https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/';
 // numero desta versao: o aplicativo instalado confere sozinho se existe uma mais nova e troca sem precisar reinstalar
-var BUILD=12,VERSAO='1.2';
+var BUILD=13,VERSAO='1.3';
 var VIDA=100;
 // nomes inventados; dano, cadencia e pente de cada arma (o servidor confere dano e cadencia)
 var ARMAS=[
@@ -642,7 +643,16 @@ function abreCamera(){
   if(cam.srcObject)return Promise.resolve();
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return Promise.reject(new Error('semcamera'));
   return navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}})
-    .then(function(st){cam.srcObject=st;return cam.play();});
+    .then(function(st){cam.srcObject=st;
+      // se o celular desligar a camera no meio do jogo (aviso do sistema), religa sozinho
+      try{st.getVideoTracks()[0].addEventListener('ended',function(){if(cam.srcObject===st)cameraCaiu();});}catch(e){}
+      return cam.play();});
+}
+var camVolta=false;
+function cameraCaiu(){
+  if(!rodando)return;
+  cam.srcObject=null;
+  abreCamera().then(function(){camVolta=false;}).catch(function(){camVolta=true;aviso('Toque na tela para religar a câmera','#ffb21a',4000);});
 }
 function fechaCamera(){var st=cam.srcObject;if(st){st.getTracks().forEach(function(t){t.stop();});cam.srcObject=null;}}
 function prepara(){
@@ -960,7 +970,7 @@ $('sair').onclick=$('bSair2').onclick=$('bSair3').onclick=function(){sair();erro
 function botao(id,f){$(id).addEventListener('pointerdown',function(e){e.preventDefault();e.stopPropagation();somInit();f();});}
 botao('recarga',recarregar);botao('troca',trocar);botao('bMira',function(){if(!recarregando&&trocaPara<0)luneta(!mirando);});
 var tq=$('toque');
-tq.addEventListener('pointerdown',function(e){e.preventDefault();somInit();segurando=true;atirar();});
+tq.addEventListener('pointerdown',function(e){e.preventDefault();somInit();if(camVolta){camVolta=false;cameraCaiu();return;}segurando=true;atirar();});
 function solta(){segurando=false;}
 tq.addEventListener('pointerup',solta);tq.addEventListener('pointercancel',solta);tq.addEventListener('pointerleave',solta);
 tq.addEventListener('contextmenu',function(e){e.preventDefault();});
