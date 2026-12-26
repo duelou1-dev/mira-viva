@@ -149,7 +149,7 @@ button,input{font-family:inherit}
       <h1>MIRA <b>VIVA</b></h1>
     </div>
     <p class="sub">Seu celular vira a arma. O lugar onde você está vira a arena.</p>
-    <span class="selo">VERSÃO DE TESTE 1.0</span>
+    <span class="selo">VERSÃO DE TESTE 1.1</span>
     <label class="campo" for="nome">SEU APELIDO</label>
     <input class="txt" id="nome" maxlength="14" autocomplete="off" placeholder="Jogador">
     <div class="sep"></div>
@@ -281,6 +281,8 @@ var treino={vida:VIDA,abates:0,tiros:0,acertos:0};
 var desvio=0,fimLocal=0,ultimaFase='',trava=null,avisoT=0,pingT=0,tk='',tent=0,codAtual='';
 var coice=0,trocaIni=0,trocaPara=-1,clarT=0,adsT=0;
 var recX=0,recY=0,abre=0,movS=0,gyY=0,gyP=0,angY=0,angP=0,movOk=false,movPedido=false,movT=0,escV=1,ultL=null,miraD=[0,0];
+// reconhecimento com zoom: quando o alvo esta longe, o detector olha so o miolo da imagem, ampliado
+var rcv2=document.createElement('canvas'),rcg=rcv2.getContext('2d'),recEnv=[0,0,1,1],recRes=[0,0,1,1],detZoom=0,detZ=1,semAlvo=0;   // detZoom: 0 = imagem inteira, 1 = miolo 2,2x, 2 = miolo 4x
 var luzH=null,luzD=null,luzT=0,luzV=.6,luzAlvo=.6,corAmb=[1,1,1],alvosV=[],pontos=0,alvoT=0;
 // coice de cada arma: quanto a mira sobe, anda de lado, abre, e a rapidez com que volta
 var RC={pistola:{s:30,l:8,a:6,v:.86},fuzil:{s:15,l:11,a:8,v:.9},precisao:{s:80,l:10,a:0,v:.86}};
@@ -621,7 +623,12 @@ function carregaPose(){
     pose.setOptions({modelComplexity:1,smoothLandmarks:true,enableSegmentation:true,smoothSegmentation:true,minDetectionConfidence:0.75,minTrackingConfidence:0.75});
     pose.onResults(function(r){
       var vw=cam.videoWidth,vh=cam.videoHeight;
-      ultL=r.poseLandmarks||null;res=ultL&&vw?analisa(ultL,vw,vh):null;resT=performance.now();
+      var rq=recEnv,lm=r.poseLandmarks||null;recRes=rq;detZ=1/rq[2];
+      if(lm&&rq[2]<1)lm=lm.map(function(a){return {x:rq[0]+a.x*rq[2],y:rq[1]+a.y*rq[3],visibility:a.visibility};});
+      ultL=lm;res=ultL&&vw?analisa(ultL,vw,vh):null;resT=performance.now();
+      // troca sozinho entre a imagem inteira e o miolo ampliado, conforme o tamanho do alvo
+      if(res&&(res.ok||res.perto)){semAlvo=0;var tm=(res.esc||1)/rq[2];if(detZoom&&(res.perto||tm>.42))detZoom--;else if(detZoom<2&&res.ok&&tm<.1&&Math.abs(res.om[0]-.5)<.16*rq[2]&&Math.abs(res.om[1]-.5)<.16*rq[3])detZoom++;}
+      else if(++semAlvo>=5){semAlvo=0;detZoom=(detZoom+1)%3;}
       masc=r.segmentationMask||null;
       firmes=res&&res.ok?firmes+1:0;
     });
@@ -632,7 +639,7 @@ function carregaPose(){
 function abreCamera(){
   if(cam.srcObject)return Promise.resolve();
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return Promise.reject(new Error('semcamera'));
-  return navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}})
+  return navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}})
     .then(function(st){cam.srcObject=st;return cam.play();});
 }
 function fechaCamera(){var st=cam.srcObject;if(st){st.getTracks().forEach(function(t){t.stop();});cam.srcObject=null;}}
@@ -667,7 +674,7 @@ function analisa(l,vw,vh,cc){
   var qe=pt(23,0.5),qd=pt(24,0.5),tl=0;
   if(qe&&qd){var qm=[(qe[0]+qd[0])/2,(qe[1]+qd[1])/2];tl=dist(om,qm);if(qm[1]<om[1])return null;}
   var esc=Math.max(sw,tl*0.45);                       // escala do corpo, mesmo de lado
-  if(esc<md*0.03)return null;                         // longe demais para confiar
+  if(esc<md*0.03/detZ)return null;                         // longe demais para confiar
   if(tl&&(tl<sw*0.7||tl>Math.max(sw,1)*5))return null;
   if(ol1[1]>om[1]||ol2[1]>om[1]||dist(ol1,nz)>esc*0.6||dist(ol2,nz)>esc*0.6)return null;
   var sobe=om[1]-nz[1];
@@ -681,7 +688,7 @@ function analisa(l,vw,vh,cc){
   var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
   for(var i=0;i<33;i++){var q=pt(i);if(!q)continue;if(q[0]<x0)x0=q[0];if(q[0]>x1)x1=q[0];if(q[1]<y0)y0=q[1];if(q[1]>y1)y1=q[1];}
   y0=Math.min(y0,nz[1]-rc*1.3);
-  var r={ok:true,zona:null,caixa:[x0-folga*2,y0,x1+folga*2,y1+folga],nz:[nz[0]/vw,nz[1]/vh],om:[om[0]/vw,om[1]/vh]};
+  var r={ok:true,zona:null,caixa:[x0-folga*2,y0,x1+folga*2,y1+folga],esc:esc/md,nz:[nz[0]/vw,nz[1]/vh],om:[om[0]/vw,om[1]/vh]};
   if(dist(nz,c)<=rc+folga){r.zona='cabeca';return r;}
   if(!qe||!qd){var nx=-(sd[1]-so[1]),ny=sd[0]-so[0];if(ny<0){nx=-nx;ny=-ny;}qe=[so[0]+nx*1.5,so[1]+ny*1.5];qd=[sd[0]+nx*1.5,sd[1]+ny*1.5];}
   if(dentro([so,sd,qd,qe],c)||distSeg(c,so,qe)<=folga||distSeg(c,sd,qd)<=folga||distSeg(c,so,sd)<=folga){r.zona='tronco';return r;}
@@ -695,8 +702,8 @@ var md64=null,mdO=0;
 function contornoPessoa(r){
   if(!md64||!r.nz)return null;
   var tot=0,i;for(i=mdO;i<md64.length;i+=4)if(md64[i]>110)tot++;
-  var fr=tot/4096;if(fr<0.004||fr>0.6)return false;
-  var em=function(q){var x=Math.max(0,Math.min(63,Math.round(q[0]*64))),y=Math.max(0,Math.min(63,Math.round(q[1]*64)));return md64[(y*64+x)*4+mdO]>110;};
+  var fr=tot/4096;if(fr<0.004||fr>(recRes[2]<1?.8:.6))return false;
+  var em=function(q){var fx=(q[0]-recRes[0])/recRes[2],fy=(q[1]-recRes[1])/recRes[3];if(fx<0||fx>1||fy<0||fy>1)return false;var x=Math.max(0,Math.min(63,Math.round(fx*64))),y=Math.max(0,Math.min(63,Math.round(fy*64)));return md64[(y*64+x)*4+mdO]>110;};
   return em(r.nz)&&em(r.om);
 }
 function naSilhueta(nx,ny){
@@ -707,7 +714,8 @@ function naSilhueta(nx,ny){
     if(mascAlfa===null){var min=255,max=0;for(var i=3;i<d.length;i+=16){if(d[i]<min)min=d[i];if(d[i]>max)max=d[i];}if(max-min>60)mascAlfa=true;else if(max>200){mascAlfa=false;}}
     if(mascAlfa===null)return null;
     var n=0,o=mascAlfa?3:0;md64=d;mdO=o;
-    var vw=cam.videoWidth||1,vh=cam.videoHeight||1,cx=Math.round((nx===undefined?.5+miraD[0]/escV/vw:nx)*64),cy=Math.round((ny===undefined?.5+miraD[1]/escV/vh:ny)*64);cx=cx<2?2:cx>61?61:cx;cy=cy<2?2:cy>61?61:cy;
+    var vw=cam.videoWidth||1,vh=cam.videoHeight||1,fx=((nx===undefined?.5+miraD[0]/escV/vw:nx)-recRes[0])/recRes[2],fy=((ny===undefined?.5+miraD[1]/escV/vh:ny)-recRes[1])/recRes[3];md64=d;mdO=mascAlfa?3:0;if(fx<0||fx>1||fy<0||fy>1)return false;
+    var cx=Math.round(fx*64),cy=Math.round(fy*64);cx=cx<2?2:cx>61?61:cx;cy=cy<2?2:cy>61?61:cy;
     for(var y=cy-2;y<=cy+2;y++)for(var x=cx-2;x<=cx+2;x++)if(d[(y*64+x)*4+o]>110)n++;
     return n>=5;
   }catch(e){return null;}
@@ -998,7 +1006,12 @@ function quadro(agora){
   if(fx.width!==Math.round(W*dpr)||fx.height!==Math.round(H*dpr)){fx.width=Math.round(W*dpr);fx.height=Math.round(H*dpr);}
   g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
   var vw=cam.videoWidth,vh=cam.videoHeight;
-  if(poseOk&&!ocupado&&vw&&cam.readyState>=2){ocupado=true;pose.send({image:cam}).then(function(){ocupado=false;},function(){ocupado=false;});}
+  if(poseOk&&!ocupado&&vw&&cam.readyState>=2){ocupado=true;var img=cam;
+    if(detZoom){var fz=detZoom===2?.25:1/Math.max(2.2,Math.min(4,mirando?optica().zoom:2.2)),cw=Math.round(vw*fz),ch2=Math.round(vh*fz),x0=Math.round((vw-cw)/2+miraD[0]/escV),y0=Math.round((vh-ch2)/2+miraD[1]/escV);
+      x0=x0<0?0:x0>vw-cw?vw-cw:x0;y0=y0<0?0:y0>vh-ch2?vh-ch2:y0;
+      try{if(rcv2.width!==cw||rcv2.height!==ch2){rcv2.width=cw;rcv2.height=ch2;}rcg.drawImage(cam,x0,y0,cw,ch2,0,0,cw,ch2);img=rcv2;recEnv=[x0/vw,y0/vh,cw/vw,ch2/vh];}catch(e){img=cam;recEnv=[0,0,1,1];}
+    }else recEnv=[0,0,1,1];
+    pose.send({image:img}).then(function(){ocupado=false;},function(){ocupado=false;});}
   // luneta: aproxima a imagem da camera
   var alvoZ=mirando?optica().zoom:1;zm+=(alvoZ-zm)*.3;if(Math.abs(alvoZ-zm)<.01)zm=alvoZ;
   visaoMira();
@@ -1025,7 +1038,7 @@ function quadro(agora){
     if(masc&&mascAlfa){
       var tw=Math.round(W/2),th=Math.round(H/2);if(tc.width!==tw||tc.height!==th){tc.width=tw;tc.height=th;}
       tg.globalCompositeOperation='source-over';tg.clearRect(0,0,tw,th);
-      try{tg.drawImage(masc,ox/2,oy/2,vw*sc/2,vh*sc/2);}catch(e){}
+      try{tg.drawImage(masc,(ox+recRes[0]*vw*sc)/2,(oy+recRes[1]*vh*sc)/2,vw*sc*recRes[2]/2,vh*sc*recRes[3]/2);}catch(e){}
       tg.globalCompositeOperation='source-in';var cl=agora<flashT;tg.fillStyle=cl?'#ffffff':zona?'#ff3a2a':'#ffb21a';tg.fillRect(0,0,tw,th);
       g.globalAlpha=cl?.8:zona?.34:.2;g.drawImage(tc,0,0,W,H);g.globalAlpha=1;
     }
@@ -1058,7 +1071,7 @@ function quadro(agora){
   }else grande(null);
   if(avisoT&&agora>avisoT){$('aviso').style.opacity=0;avisoT=0;}
 }
-window.__mv={posAlvos:function(){return alvosV.map(function(a){return posAlvo(a,window.innerWidth,window.innerHeight);});},centra:function(){if(alvosV[0]){alvosV[0].y=angY;alvosV[0].p=angP;alvosV[0].v=0;alvosV[0].t=performance.now();}},analisa:analisa,estado:function(){return {pecas:pecas,arm:ARMAS.map(function(a){return [a.pente,a.tiro,a.recarga,a.dano.tronco,a.sil];}),pontos:pontos,rec:[recX,recY,abre],movOk:movOk,alvosV:alvosV.length,luz:luzV,alvo:!!window.__alvo,sons:Object.keys(bufs).length,maos:modelos?modelos.map(function(m){return (m.userData.maoR?1:0)+(m.userData.maoL?1:0);}):[],modo:modo,zona:zona,ok:!!(res&&res.ok),perto:!!(res&&res.perto),firmes:firmes,masc:!!masc,mascAlfa:mascAlfa,poseOk:poseOk,arma:ARMAS[ia].id,municao:municao[ia],fase:est&&est.fase,est:est,treino:treino,eu:eu,tres:!!ren,mirando:mirando,opt:sel.slice(),reais:modelos.map(function(m){return !m.userData.rec&&m.children.length<12;})};},atirar:atirar,trocar:trocar,t3:function(){return {ren:ren,cena:cena,cam:camG,gp:gp,modelos:modelos};}};
+window.__mv={posAlvos:function(){return alvosV.map(function(a){return posAlvo(a,window.innerWidth,window.innerHeight);});},centra:function(){if(alvosV[0]){alvosV[0].y=angY;alvosV[0].p=angP;alvosV[0].v=0;alvosV[0].t=performance.now();}},analisa:analisa,estado:function(){return {zoomDet:detZoom,esc:res&&res.esc,pecas:pecas,arm:ARMAS.map(function(a){return [a.pente,a.tiro,a.recarga,a.dano.tronco,a.sil];}),pontos:pontos,rec:[recX,recY,abre],movOk:movOk,alvosV:alvosV.length,luz:luzV,alvo:!!window.__alvo,sons:Object.keys(bufs).length,maos:modelos?modelos.map(function(m){return (m.userData.maoR?1:0)+(m.userData.maoL?1:0);}):[],modo:modo,zona:zona,ok:!!(res&&res.ok),perto:!!(res&&res.perto),firmes:firmes,masc:!!masc,mascAlfa:mascAlfa,poseOk:poseOk,arma:ARMAS[ia].id,municao:municao[ia],fase:est&&est.fase,est:est,treino:treino,eu:eu,tres:!!ren,mirando:mirando,opt:sel.slice(),reais:modelos.map(function(m){return !m.userData.rec&&m.children.length<12;})};},atirar:atirar,trocar:trocar,t3:function(){return {ren:ren,cena:cena,cam:camG,gp:gp,modelos:modelos};}};
 });
 </script>
 </body>
