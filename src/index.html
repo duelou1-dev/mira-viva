@@ -255,7 +255,7 @@ window.addEventListener('DOMContentLoaded',function(){
 'use strict';
 var MP='https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/';
 // numero desta versao: o aplicativo instalado confere sozinho se existe uma mais nova e troca sem precisar reinstalar
-var BUILD=18,VERSAO='1.8';
+var BUILD=19,VERSAO='1.9';
 var VIDA=100;
 // nomes inventados; dano, cadencia e pente de cada arma (o servidor confere dano e cadencia)
 var ARMAS=[
@@ -309,15 +309,52 @@ var luzH=null,luzD=null,luzT=0,luzV=.6,luzAlvo=.6,corAmb=[1,1,1],alvosV=[],ponto
 var RC={pistola:{s:24,l:8,a:5,v:.86},fuzil:{s:12,l:10,a:7,v:.9},precisao:{s:60,l:10,a:0,v:.86}};
 var lcv=document.createElement('canvas');lcv.width=lcv.height=8;var lg=lcv.getContext('2d',{willReadFrequently:true});
 // movimento do celular: balanca a arma, piora a pontaria e segura os alvos de treino no lugar
+var giroOk=false,oriOk=false,elev=0,azAnt=null,azSoma=0,oQ=null;
+function ligaOri(){
+  window.addEventListener('deviceorientation',function(e){
+    if(e.beta===null||e.beta===undefined||e.gamma===null||!window.THREE)return;var T3=window.THREE,D=.0174533;
+    if(!oQ)oQ={e:new T3.Euler(),q:new T3.Quaternion(),q1:new T3.Quaternion(-Math.SQRT1_2,0,0,Math.SQRT1_2),q0:new T3.Quaternion(),z:new T3.Vector3(0,0,1),f:new T3.Vector3()};
+    var so=((screen.orientation&&screen.orientation.angle)||window.orientation||0)*D;
+    oQ.e.set(e.beta*D,(e.alpha||0)*D,-e.gamma*D,'YXZ');oQ.q.setFromEuler(oQ.e);oQ.q.multiply(oQ.q1);oQ.q.multiply(oQ.q0.setFromAxisAngle(oQ.z,-so));
+    oQ.f.set(0,0,-1).applyQuaternion(oQ.q);
+    elev=Math.asin(Math.max(-1,Math.min(1,oQ.f.y)))/D;
+    if(Math.abs(elev)<75){var az=Math.atan2(oQ.f.x,-oQ.f.z)/D;if(azAnt!==null){var dz=az-azAnt;if(dz>180)dz-=360;if(dz<-180)dz+=360;azSoma+=dz;}azAnt=az;}
+    // virar para a direita ou para cima faz as coisas da cena andarem para a esquerda ou para baixo na tela
+    angY=-azSoma;angP=-elev;oriOk=true;movOk=true;
+  });
+}
 function pedeMov(){
   if(movPedido)return;movPedido=true;
-  var liga=function(){window.addEventListener('devicemotion',function(e){var r=e.rotationRate;if(!r||r.beta===null||r.beta===undefined)return;movOk=true;
+  try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)DeviceOrientationEvent.requestPermission().then(function(r){if(r==='granted')ligaOri();}).catch(function(){});else ligaOri();}catch(e){}
+  var liga=function(){window.addEventListener('devicemotion',function(e){var r=e.rotationRate;if(!r||r.beta===null||r.beta===undefined)return;giroOk=true;
     var a=(screen.orientation&&screen.orientation.angle)||window.orientation||0,y,p;
     if(a===90){y=r.beta;p=-r.gamma;}else if(a===270||a===-90){y=-r.beta;p=r.gamma;}else{y=r.gamma;p=r.beta;}
     var ag=performance.now(),dt=movT?Math.min(.1,(ag-movT)/1000):0;movT=ag;
-    gyY+=(y-gyY)*.35;gyP+=(p-gyP)*.35;angY+=y*dt;angP+=p*dt;movS+=(Math.min(120,Math.hypot(y,p))-movS)*.2;
+    gyY+=(y-gyY)*.35;gyP+=(p-gyP)*.35;if(!oriOk){angY+=y*dt;angP+=p*dt;}movS+=(Math.min(120,Math.hypot(y,p))-movS)*.2;
     if(fuga){var ac=e.acceleration;if(ac&&ac.x!==null&&ac.x!==undefined)fuga.ac+=Math.min(12,Math.hypot(ac.x||0,ac.y||0,ac.z||0))*dt;else fuga.ac+=Math.min(120,Math.hypot(y,p))*.03*dt;}});};
   try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)DeviceMotionEvent.requestPermission().then(function(r){if(r==='granted')liga();}).catch(function(){});else liga();}catch(e){}
+}
+// sem sensor de movimento (permissao negada ou aparelho sem giroscopio), o giro do celular e medido pela propria imagem da camera:
+// compara o quadro atual com o anterior, bem reduzidos, e acha quanto a cena andou
+var fxC=document.createElement('canvas'),fxG=fxC.getContext('2d',{willReadFrequently:true}),fxAnt=null,fxW=0,fxH=0;
+function desloc(P,C,w,h,R){   // quanto C andou em relacao a P, em pontos (com fracao)
+  var m=R+1,melhor=1e18,bx=0,by=0,tab={},dx,dy,x,y,sm;
+  for(dy=-R;dy<=R;dy++)for(dx=-R;dx<=R;dx++){sm=0;
+    for(y=m;y<h-m;y++){var o=y*w,o2=(y+dy)*w+dx;for(x=m;x<w-m;x++)sm+=Math.abs(C[o2+x]-P[o+x]);}
+    tab[dx+','+dy]=sm;if(sm<melhor){melhor=sm;bx=dx;by=dy;}}
+  var zero=tab['0,0'];if(zero<=melhor*1.04)return [0,0];   // parado: nao deixa tremer
+  var f=function(a,b,c){var d=a-2*b+c;return d>0?Math.max(-.5,Math.min(.5,.5*(a-c)/d)):0;};
+  var sx=Math.abs(bx)<R?f(tab[(bx-1)+','+by],melhor,tab[(bx+1)+','+by]):0,sy=Math.abs(by)<R?f(tab[bx+','+(by-1)],melhor,tab[bx+','+(by+1)]):0;
+  return [bx+sx,by+sy];
+}
+function giroPelaImagem(){
+  if(oriOk||!cam.videoWidth)return;
+  var vw=cam.videoWidth,vh=cam.videoHeight,w=vw>=vh?64:36,h=vw>=vh?36:64;
+  if(fxW!==w){fxC.width=fxW=w;fxC.height=fxH=h;fxAnt=null;}
+  try{fxG.drawImage(cam,0,0,w,h);var d=fxG.getImageData(0,0,w,h).data;}catch(e){return;}
+  var C=new Uint8Array(w*h),i;for(i=0;i<w*h;i++)C[i]=(d[i*4]*3+d[i*4+1]*6+d[i*4+2])/10;
+  if(fxAnt){var q=desloc(fxAnt,C,w,h,7),g=62/64;angY+=q[0]*g;angP-=q[1]*g;}
+  fxAnt=C;
 }
 function miraDesl(){return (mirando&&optica().tubo)?[0,0]:[recX,-recY];}
 var parts=[],nums=[],aneis=[],treme=0,flashT=0,caps=[],fums=[],luzF=null,fogo2=null,batT=0;
@@ -577,7 +614,7 @@ function inicia3D(){
   if(ren||!T)return;
   try{
     ren=new T.WebGLRenderer({canvas:$('g3'),alpha:true,antialias:true});
-    ren.setPixelRatio(leve?1:Math.min(window.devicePixelRatio||1,2));ren.outputEncoding=T.sRGBEncoding;ren.toneMapping=T.ACESFilmicToneMapping;
+    ren.setPixelRatio(leve?1:Math.min(window.devicePixelRatio||1,1.5));ren.outputEncoding=T.sRGBEncoding;ren.toneMapping=T.ACESFilmicToneMapping;
     cena=new T.Scene();camG=new T.PerspectiveCamera(42,1,.01,60);
     // ambiente simples para o metal ter reflexo
     var s=new T.Scene();s.background=new T.Color(0x0e1013);
@@ -757,6 +794,7 @@ function abreCamera(){
       return cam.play();});
 }
 // qualidade: AUTO escolhe sozinho. No modo leve o jogo usa o detector rapido, camera e tela em resolucao menor e menos efeitos
+var poseProx=0,qps=60,qpsBaixoT=0;
 var QUAL='auto',leve=false,poseLenta=false,poseMs=0,poseN=0,poseT0=0,trava=null,toqueT=0;
 try{QUAL=localStorage.getItem('mv-q')||'auto';}catch(e){}
 function fracoDeFabrica(){var m=navigator.deviceMemory,c=navigator.hardwareConcurrency||8;return (m&&m<=4)||c<=4;}
@@ -764,7 +802,7 @@ function aplicaNivel(avisa){
   var novo=QUAL==='leve'||(QUAL==='auto'&&(fracoDeFabrica()||poseLenta));
   if(novo===leve&&avisa!==0)return;leve=novo;
   try{if(pose)pose.setOptions({modelComplexity:leve?0:1});}catch(e){}
-  try{if(ren)ren.setPixelRatio(leve?1:Math.min(window.devicePixelRatio||1,2));}catch(e){}
+  try{if(ren)ren.setPixelRatio(leve?1:Math.min(window.devicePixelRatio||1,1.5));}catch(e){}
   try{var tk=cam.srcObject&&cam.srcObject.getVideoTracks()[0];if(tk&&tk.applyConstraints)tk.applyConstraints({width:{ideal:leve?960:1920},height:{ideal:leve?540:1080}}).catch(function(){});}catch(e){}
   if(avisa&&leve&&rodando)aviso('Modo leve ligado para rodar liso','#ffb21a',1800);
 }
@@ -815,7 +853,7 @@ function fazGranada(){
 // uma granada no espaco: posicao em metros a partir da camera (x direita, y cima, z para tras), com gravidade, quiques e rolagem
 var GR_CHAO=-1.35,grs=[],bolas=[],alvoCX=-9999,grPausa=false;
 function novaGranada(pos,vel,pavio,minha){
-  if(!ren)return null;var o={m:fazGranada(),p:pos,v:vel,t0:performance.now(),tu:performance.now(),pavio:pavio,minha:minha,y0:angY,p0:angP,gx:Math.random()*8-4,gz:Math.random()*8-4,quiques:0};
+  if(!ren)return null;var o={m:fazGranada(),p:pos,v:vel,t0:performance.now(),tu:performance.now(),pavio:pavio,minha:minha,y0:angY,p0:oriOk?0:angP,gx:Math.random()*8-4,gz:Math.random()*8-4,quiques:0};
   o.m.scale.setScalar(1.25);cena.add(o.m);grs.push(o);return o;
 }
 function granTela(o){   // posicao da granada na tela e tamanho aparente
@@ -832,8 +870,8 @@ function simulaGranadas(agora){
         if(Math.abs(o.v[1])>.9){o.v[1]=-o.v[1]*.36;o.v[0]*=.52;o.v[2]*=.52;o.gx*=.6;o.gz*=.6;if(o.quiques++<3)som.quique(Math.min(1,1.6/Math.max(.8,Math.hypot(o.p[0],o.p[1],o.p[2]))));}
         else{o.v[1]=0;var at=Math.pow(.06,h);o.v[0]*=at;o.v[2]*=at;o.gx=o.v[2]*9;o.gz=-o.v[0]*9;}}}
     // o celular girou depois do arremesso: a granada fica parada no lugar dela, nao grudada na tela
-    var a=movOk?(angY-o.y0)*.01745:0,b=movOk?(angP-o.p0)*.01745:0,c=Math.cos(a),s2=Math.sin(a),x=o.p[0]*c-o.p[2]*s2,z=o.p[0]*s2+o.p[2]*c,c2=Math.cos(b),s3=Math.sin(b);
-    o.m.position.set(x,o.p[1]*c2-z*s3,o.p[1]*s3+z*c2);o.m.rotation.x+=o.gx*dt;o.m.rotation.z+=o.gz*dt;o.m.scale.setScalar(1.3*(1+Math.min(9,o.m.position.length())*.42));   // de longe ela e desenhada maior, para dar para ver no celular
+    var W0=window.innerWidth,H0=window.innerHeight,fl=W0>H0?2*Math.atan(Math.tan(.3665)*W0/H0)*57.3:42,kq=fl/62*.01745,a=(angY-o.y0)*kq,b=(angP-o.p0)*kq,c=Math.cos(a),s2=Math.sin(a),x=o.p[0]*c-o.p[2]*s2,z=o.p[0]*s2+o.p[2]*c,c2=Math.cos(b),s3=Math.sin(b);
+    o.m.position.set(x,o.p[1]*c2-z*s3,o.p[1]*s3+z*c2);o.m.rotation.x+=o.gx*dt;o.m.rotation.z+=o.gz*dt;o.m.scale.setScalar(1.5*(1+Math.min(9,o.m.position.length())*.42));   // de longe ela e desenhada maior, para dar para ver no celular
     if(agora-o.t0>=o.pavio){var q=granTela(o);cena.remove(o.m);grs.splice(i,1);o.fim(q);}
   }
 }
@@ -844,7 +882,9 @@ function jogaGranada(){
   var W=window.innerWidth,viu=agora-alvoVistoT<1500&&Math.abs(alvoCX-W/2)<W*.42;
   // no duelo o aviso sai na hora do arremesso: a granada aparece na tela do outro enquanto ainda esta no ar
   if(modo==='duelo'&&viu&&ws&&ws.readyState===1)ws.send(JSON.stringify({t:'granada'}));
-  var o=novaGranada([.16,-.22,-.3],[-.25+(Math.random()-.5)*.3,4.1,-4.6],3000,true);
+  // quanto mais para cima o celular aponta, mais alto e mais longe ela vai; apontando para o chao, cai logo ali
+  var el=oriOk?Math.max(-40,Math.min(50,elev)):0,ang=Math.max(-12,Math.min(45,el*.6+18))*.0174533,forca=Math.max(4,7+el*.09);
+  var o=novaGranada([.16,-.22,-.3],[-.25+(Math.random()-.5)*.3,Math.sin(ang)*forca,-Math.cos(ang)*forca],3000,true);
   var fim=function(q){
     if(!rodando)return;var H=window.innerHeight;
     if(q&&q[3])explosao(false,q[0],q[1],q[2]);else explosao(false);
@@ -1091,7 +1131,7 @@ function acertaAlvo(dx,dy){
 function desenhaAlvos(W,H,agora){
   var i,a,q,dt=alvoT?Math.min(.1,(agora-alvoT)/1000):0;alvoT=agora;
   for(i=0;i<3;i++){a=alvosV[i];if(!a||agora-a.t>14000||Math.abs(a.y-angY)>70||Math.abs(a.p-angP)>45){novoAlvo(i);a=alvosV[i];}
-    if(!movOk){a.y+=a.v*dt;if(Math.abs(a.y-angY)>34)a.v=-a.v;}   // sem sensor de movimento, os alvos passam pela mira
+    if(!oriOk&&!fxAnt){a.y+=a.v*dt;if(Math.abs(a.y-angY)>34)a.v=-a.v;}   // sem sensor de movimento, os alvos passam pela mira
     q=posAlvo(a,W,H);
     if(q[0]<-q[2]||q[0]>W+q[2]||q[1]<-q[2]||q[1]>H+q[2]){   // fora da tela: seta na borda
       var ex=Math.max(14,Math.min(W-14,q[0])),ey=Math.max(120,Math.min(H-90,q[1]));g.fillStyle='rgba(255,178,26,.9)';g.beginPath();g.arc(ex,ey,6,0,6.283);g.fill();continue;}
@@ -1365,16 +1405,18 @@ function quadro(agora){
   requestAnimationFrame(quadro);
   kf=qT?Math.max(.3,Math.min(3.5,(agora-qT)/16.667)):1;qT=agora;
   mirando=!recarregando&&trocaPara<0&&(miraManual||segurando||pend||performance.now()<miraAte);
-  var W=window.innerWidth,H=window.innerHeight,dpr=Math.min(window.devicePixelRatio||1,2);
+  var W=window.innerWidth,H=window.innerHeight,dpr=leve?1:Math.min(window.devicePixelRatio||1,1.5);
+  // fluidez medida: se ficar abaixo de 24 quadros por segundo por 3 segundos seguidos, o modo leve entra sozinho
+  qps+=(60/kf-qps)*.05;if(QUAL==='auto'&&!leve){if(qps<24){if(!qpsBaixoT)qpsBaixoT=agora;else if(agora-qpsBaixoT>3000){poseLenta=true;aplicaNivel(1);}}else qpsBaixoT=0;}
   if(fx.width!==Math.round(W*dpr)||fx.height!==Math.round(H*dpr)){fx.width=Math.round(W*dpr);fx.height=Math.round(H*dpr);}
   g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
   var vw=cam.videoWidth,vh=cam.videoHeight;vigiaCamera(agora);
-  if(poseOk&&!ocupado&&vw&&cam.readyState>=2){ocupado=true;var img=cam;
+  if(poseOk&&!ocupado&&vw&&cam.readyState>=2&&agora>=poseProx){ocupado=true;var img=cam;
     if(detZoom){var fz=detZoom===2?.25:1/Math.max(2.2,Math.min(4,mirando?optica().zoom:2.2)),cw=Math.round(vw*fz),ch2=Math.round(vh*fz),x0=Math.round((vw-cw)/2+miraD[0]/escV),y0=Math.round((vh-ch2)/2+miraD[1]/escV);
       x0=x0<0?0:x0>vw-cw?vw-cw:x0;y0=y0<0?0:y0>vh-ch2?vh-ch2:y0;
       try{if(rcv2.width!==cw||rcv2.height!==ch2){rcv2.width=cw;rcv2.height=ch2;}rcg.drawImage(cam,x0,y0,cw,ch2,0,0,cw,ch2);img=rcv2;recEnv=[x0/vw,y0/vh,cw/vw,ch2/vh];}catch(e){img=cam;recEnv=[0,0,1,1];}
     }else recEnv=[0,0,1,1];
-    poseT0=performance.now();pose.send({image:img}).then(function(){ocupado=false;},function(){ocupado=false;});}
+    poseProx=performance.now()+(leve?95:60);poseT0=performance.now();pose.send({image:img}).then(function(){ocupado=false;},function(){ocupado=false;});}
   // luneta: aproxima a imagem da camera
   var alvoZ=mirando?optica().zoom:1;zm+=(alvoZ-zm)*(1-Math.pow(.7,kf));if(Math.abs(alvoZ-zm)<.01)zm=alvoZ;
   visaoMira();
@@ -1400,7 +1442,7 @@ function quadro(agora){
   $('mira').classList.toggle('alvo',!!zona&&ativo);
   $('mira').style.transform='translate('+miraD[0].toFixed(1)+'px,'+miraD[1].toFixed(1)+'px) scale('+(((zona&&ativo)?.82:1)*(1+(abre+movS*.28)/30)).toFixed(2)+')';
   if(modo==='treino'&&!valido)desenhaAlvos(W,H,agora);
-  if(valido)alvoVistoT=agora;granadaQuadro(agora);
+  giroPelaImagem();if(valido)alvoVistoT=agora;granadaQuadro(agora);
   if(valido&&vw){
     var sc=Math.max(W/vw,H/vh)*zm,ox=(W-vw*sc)/2,oy=(H-vh*sc)/2;
     // o adversario nao fica marcado na tela (nada de mancha nem nome): so um clarao branco rapido quando o tiro acerta
@@ -1435,7 +1477,7 @@ function quadro(agora){
   }else grande(null);
   if(avisoT&&agora>avisoT){$('aviso').style.opacity=0;avisoT=0;}
 }
-window.__mv={posAlvos:function(){return alvosV.map(function(a){return posAlvo(a,window.innerWidth,window.innerHeight);});},centra:function(){if(alvosV[0]){alvosV[0].y=angY;alvosV[0].p=angP;alvosV[0].v=0;alvosV[0].t=performance.now();}},analisa:analisa,sangue:function(v){sangueT=v;},respinga:function(n){respinga(n);},granada:function(){jogaGranada();},granSim:function(seg,vinda){grPausa=false;var o=vinda?novaGranada([1.2,1.9,-10],[-.35,2.6,3.9],1e9,false):novaGranada([.16,-.22,-.3],[-.25,4.1,-4.6],1e9,true);o.fim=function(){};o.t0=o.tu=performance.now()-seg*1000;o.pavio=1e9;simulaGranadas(performance.now());grPausa=true;var q=granTela(o);return [o.p,q];},granLimpa:function(){grPausa=false;while(grs.length)cena.remove(grs.pop().m);},grs:function(){return grs.map(function(o){return [o.p[0],o.p[1],o.p[2],o.quiques];});},granadaVem:function(ms){granadaVem(ms);},fugaSoma:function(v){if(fuga)fuga.ac+=v;},estado:function(){return {leve:leve,poseMs:Math.round(poseMs),gran:gran,fuga:!!fuga,pst:pst,dbgC:(res&&res.ok)?[!!res.soCabeca,contornoPessoa(res)]:null,ads:+adsT.toFixed(2),manual:miraManual,vitrine:!!(pv&&pv.w),build:BUILD,novaBuild:novaBuild,zoomDet:detZoom,esc:res&&res.esc,pecas:pecas,arm:ARMAS.map(function(a){return [a.pente,a.tiro,a.recarga,a.dano.tronco,a.sil];}),pontos:pontos,rec:[recX,recY,abre],movOk:movOk,alvosV:alvosV.length,luz:luzV,alvo:!!window.__alvo,sons:Object.keys(bufs).length,maos:modelos?modelos.map(function(m){return (m.userData.maoR?1:0)+(m.userData.maoL?1:0);}):[],modo:modo,zona:zona,ok:!!(res&&res.ok),perto:!!(res&&res.perto),firmes:firmes,masc:!!masc,mascAlfa:mascAlfa,poseOk:poseOk,arma:ARMAS[ia].id,municao:municao[ia],fase:est&&est.fase,est:est,treino:treino,eu:eu,tres:!!ren,mirando:mirando,opt:sel.slice(),reais:modelos.map(function(m){return !m.userData.rec&&m.children.length<12;})};},atirar:atirar,trocar:trocar,t3:function(){return {ren:ren,cena:cena,cam:camG,gp:gp,modelos:modelos};}};
+window.__mv={posAlvos:function(){return alvosV.map(function(a){return posAlvo(a,window.innerWidth,window.innerHeight);});},centra:function(){if(alvosV[0]){alvosV[0].y=angY;alvosV[0].p=angP;alvosV[0].v=0;alvosV[0].t=performance.now();}},analisa:analisa,sangue:function(v){sangueT=v;},respinga:function(n){respinga(n);},granada:function(){jogaGranada();},desloc:desloc,angs:function(){return [angY,angP,movOk,oriOk,elev,Math.round(qps)];},ori:function(E){oriOk=true;movOk=true;elev=E;angP=-E;gran=2;granT=0;},giraTeste:function(y,p){angY+=y;angP+=p;},granSim:function(seg,vinda){grPausa=false;var o=vinda?novaGranada([1.2,1.9,-10],[-.35,2.6,3.9],1e9,false):novaGranada([.16,-.22,-.3],[-.25,4.1,-4.6],1e9,true);o.fim=function(){};o.t0=o.tu=performance.now()-seg*1000;o.pavio=1e9;simulaGranadas(performance.now());grPausa=true;var q=granTela(o);return [o.p,q];},granLimpa:function(){grPausa=false;while(grs.length)cena.remove(grs.pop().m);},grs:function(){return grs.map(function(o){return [o.p[0],o.p[1],o.p[2],o.quiques];});},granadaVem:function(ms){granadaVem(ms);},fugaSoma:function(v){if(fuga)fuga.ac+=v;},estado:function(){return {leve:leve,poseMs:Math.round(poseMs),gran:gran,fuga:!!fuga,pst:pst,dbgC:(res&&res.ok)?[!!res.soCabeca,contornoPessoa(res)]:null,ads:+adsT.toFixed(2),manual:miraManual,vitrine:!!(pv&&pv.w),build:BUILD,novaBuild:novaBuild,zoomDet:detZoom,esc:res&&res.esc,pecas:pecas,arm:ARMAS.map(function(a){return [a.pente,a.tiro,a.recarga,a.dano.tronco,a.sil];}),pontos:pontos,rec:[recX,recY,abre],movOk:movOk,alvosV:alvosV.length,luz:luzV,alvo:!!window.__alvo,sons:Object.keys(bufs).length,maos:modelos?modelos.map(function(m){return (m.userData.maoR?1:0)+(m.userData.maoL?1:0);}):[],modo:modo,zona:zona,ok:!!(res&&res.ok),perto:!!(res&&res.perto),firmes:firmes,masc:!!masc,mascAlfa:mascAlfa,poseOk:poseOk,arma:ARMAS[ia].id,municao:municao[ia],fase:est&&est.fase,est:est,treino:treino,eu:eu,tres:!!ren,mirando:mirando,opt:sel.slice(),reais:modelos.map(function(m){return !m.userData.rec&&m.children.length<12;})};},atirar:atirar,trocar:trocar,t3:function(){return {ren:ren,cena:cena,cam:camG,gp:gp,modelos:modelos};}};
 });
 </script>
 </body>
