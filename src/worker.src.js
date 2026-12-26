@@ -59,6 +59,10 @@ function numeros(nome, lista) {
   };
 }
 const VIDA = 100;
+const GRANADAS = 2;          // granadas por rodada
+const PAVIO = 3000;          // tempo ate explodir, em milissegundos
+const DANO_GRANADA = 60;     // quem nao saiu de perto
+const DANO_GRANADA_LONGE = 15; // quem se afastou a tempo
 const META = 3;                 // rodadas para vencer a partida
 const CONTAGEM = 3600;          // ms da contagem 3-2-1
 const PAUSA_RODADA = 4000;      // ms entre rodadas
@@ -171,7 +175,7 @@ export class Sala extends DurableObject {
       if (!a) continue;
       try {
         w.send(JSON.stringify({
-          t: "estado", voce: a.id, codigo: s.codigo, fase: s.fase, rodada: s.rodada, fimEm: s.fimEm,
+          t: "estado", voce: a.id, granadas: GRANADAS, codigo: s.codigo, fase: s.fase, rodada: s.rodada, fimEm: s.fimEm,
           agora: Date.now(), j: j, vencedorRodada: s.vencedorRodada, campeao: s.campeao, meta: META, vidaMax: VIDA
         }));
       } catch (e) {}
@@ -241,7 +245,7 @@ export class Sala extends DurableObject {
 
   comecarContagem() {
     const s = this.s;
-    for (const k of Object.keys(s.j)) s.j[k].vida = VIDA;
+    for (const k of Object.keys(s.j)) { s.j[k].vida = VIDA; s.j[k].gr = 0; s.j[k].grVem = 0; s.j[k].grEm = 0; }
     s.fase = "contagem";
     s.fimEm = Date.now() + CONTAGEM;
   }
@@ -286,6 +290,12 @@ export class Sala extends DurableObject {
       return;
     }
 
+    // granada sem resposta (quem recebeu ficou calado): vale o dano cheio assim que ele mandar qualquer outra coisa
+    if (eu.grVem && m.t !== "granadaFim" && s.fase === "luta" && outro && Date.now() - eu.grVem > PAVIO + 1500) {
+      eu.grVem = 0;
+      await this.ferir(outroId, a.id, DANO_GRANADA, "granada");
+      if (s.fase !== "luta") return;
+    }
     if (m.t === "tiro") {
       if (s.fase !== "luta" || !outro || outro.fora) return;
       const arma = numeros(m.arma, m.pecas);
@@ -296,23 +306,53 @@ export class Sala extends DurableObject {
       this.enviar(outroId, { t: "tiroOponente" });
       const dano = arma.d[m.zona];
       if (!dano) return;
-      outro.vida = Math.max(0, outro.vida - dano);
-      this.enviar(a.id, { t: "acerto", zona: m.zona, dano: dano, fatal: outro.vida === 0 });
-      this.enviar(outroId, { t: "atingido", zona: m.zona, dano: dano });
-      if (outro.vida === 0) {
-        eu.vitorias++;
-        s.vencedorRodada = a.id;
-        if (eu.vitorias >= META) {
-          s.fase = "fim"; s.campeao = a.id; s.fimEm = 0;
-          eu.pronto = false; outro.pronto = false;
-        } else {
-          s.fase = "fimRodada"; s.fimEm = Date.now() + PAUSA_RODADA;
-        }
-        await this.agendar();
-      }
-      await this.salvar();
-      this.difundir();
+      await this.ferir(a.id, outroId, dano, m.zona);
+      return;
     }
+
+    // granada: quem joga avisa; ela aparece na tela do outro, que tem 3 segundos para sair de perto
+    if (m.t === "granada") {
+      if (s.fase !== "luta" || !outro || outro.fora) return;
+      const agora = Date.now();
+      if ((eu.gr || 0) >= GRANADAS || (eu.grEm && agora - eu.grEm < 4000)) return;
+      eu.gr = (eu.gr || 0) + 1; eu.grEm = agora;
+      outro.grVem = agora;
+      this.enviar(outroId, { t: "granadaVem", ms: PAVIO });
+      this.enviar(a.id, { t: "granadaFoi", restam: GRANADAS - eu.gr });
+      await this.salvar();
+      return;
+    }
+    // quem recebeu a granada informa se conseguiu se afastar; o servidor so aceita perto do fim do pavio
+    if (m.t === "granadaFim") {
+      if (s.fase !== "luta" || !outro || !eu.grVem) return;
+      const passou = Date.now() - eu.grVem;
+      if (passou < PAVIO - 600 || passou > PAVIO + 4000) { if (passou > PAVIO + 4000) eu.grVem = 0; return; }
+      eu.grVem = 0;
+      await this.ferir(outroId, a.id, m.esc === true ? DANO_GRANADA_LONGE : DANO_GRANADA, "granada");
+      return;
+    }
+  }
+
+  // tira vida de quem foi atingido, avisa os dois e fecha a rodada se a vida zerou
+  async ferir(deId, paraId, dano, zona) {
+    const s = this.s, eu = s.j[deId], outro = s.j[paraId];
+    if (!eu || !outro || s.fase !== "luta") return;
+    outro.vida = Math.max(0, outro.vida - dano);
+    this.enviar(deId, { t: "acerto", zona: zona, dano: dano, fatal: outro.vida === 0 });
+    this.enviar(paraId, { t: "atingido", zona: zona, dano: dano });
+    if (outro.vida === 0) {
+      eu.vitorias++;
+      s.vencedorRodada = deId;
+      if (eu.vitorias >= META) {
+        s.fase = "fim"; s.campeao = deId; s.fimEm = 0;
+        eu.pronto = false; outro.pronto = false;
+      } else {
+        s.fase = "fimRodada"; s.fimEm = Date.now() + PAUSA_RODADA;
+      }
+      await this.agendar();
+    }
+    await this.salvar();
+    this.difundir();
   }
 
   async alarm() {
