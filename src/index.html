@@ -237,7 +237,7 @@ window.addEventListener('DOMContentLoaded',function(){
 'use strict';
 var MP='https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/';
 // numero desta versao: o aplicativo instalado confere sozinho se existe uma mais nova e troca sem precisar reinstalar
-var BUILD=13,VERSAO='1.3';
+var BUILD=14,VERSAO='1.4';
 var VIDA=100;
 // nomes inventados; dano, cadencia e pente de cada arma (o servidor confere dano e cadencia)
 var ARMAS=[
@@ -645,14 +645,24 @@ function abreCamera(){
   return navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}})
     .then(function(st){cam.srcObject=st;
       // se o celular desligar a camera no meio do jogo (aviso do sistema), religa sozinho
-      try{st.getVideoTracks()[0].addEventListener('ended',function(){if(cam.srcObject===st)cameraCaiu();});}catch(e){}
+      try{var tk0=st.getVideoTracks()[0];tk0.addEventListener('ended',function(){if(cam.srcObject===st)cameraCaiu();});
+        tk0.addEventListener('mute',function(){setTimeout(function(){if(cam.srcObject===st&&tk0.muted)cameraCaiu();},700);});}catch(e){}
+      camT=0;camV=-1;
       return cam.play();});
 }
-var camVolta=false;
+var camVolta=false,camT=0,camV=-1,camAbrindo=false;
 function cameraCaiu(){
-  if(!rodando)return;
-  cam.srcObject=null;
-  abreCamera().then(function(){camVolta=false;}).catch(function(){camVolta=true;aviso('Toque na tela para religar a câmera','#ffb21a',4000);});
+  if(!rodando||camAbrindo)return;
+  camAbrindo=true;fechaCamera();
+  abreCamera().then(function(){camAbrindo=false;camVolta=false;aviso('',null,1);}).catch(function(){camAbrindo=false;camVolta=true;aviso('Toque na tela para religar a câmera','#ffb21a',600000);});
+}
+// vigia: se a imagem da camera parar de andar por 1,5 s, religa
+function vigiaCamera(agora){
+  if(camVolta||camAbrindo||!cam.srcObject)return;
+  var tr=cam.srcObject.getVideoTracks()[0],morta=!tr||tr.readyState==='ended'||tr.muted,t=cam.currentTime;
+  if(!morta&&t!==camV){camV=t;camT=agora;return;}
+  if(!camT)camT=agora;
+  if(camT&&agora-camT>1500){camT=agora;cameraCaiu();}
 }
 function fechaCamera(){var st=cam.srcObject;if(st){st.getTracks().forEach(function(t){t.stop();});cam.srcObject=null;}}
 function prepara(){
@@ -1031,7 +1041,7 @@ function quadro(agora){
   var W=window.innerWidth,H=window.innerHeight,dpr=Math.min(window.devicePixelRatio||1,2);
   if(fx.width!==Math.round(W*dpr)||fx.height!==Math.round(H*dpr)){fx.width=Math.round(W*dpr);fx.height=Math.round(H*dpr);}
   g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
-  var vw=cam.videoWidth,vh=cam.videoHeight;
+  var vw=cam.videoWidth,vh=cam.videoHeight;vigiaCamera(agora);
   if(poseOk&&!ocupado&&vw&&cam.readyState>=2){ocupado=true;var img=cam;
     if(detZoom){var fz=detZoom===2?.25:1/Math.max(2.2,Math.min(4,mirando?optica().zoom:2.2)),cw=Math.round(vw*fz),ch2=Math.round(vh*fz),x0=Math.round((vw-cw)/2+miraD[0]/escV),y0=Math.round((vh-ch2)/2+miraD[1]/escV);
       x0=x0<0?0:x0>vw-cw?vw-cw:x0;y0=y0<0?0:y0>vh-ch2?vh-ch2:y0;
