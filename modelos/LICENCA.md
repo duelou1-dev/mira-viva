@@ -6,5 +6,5 @@ Aqui foram convertidos de FBX para GLB, com as texturas reduzidas para 1024 px.
 
 ## Mãos e sons
 
-- `maos.glb`: "FPS Arms - PSX / PS1 Style", de CemCakirca (itch.io), licença CC0.
+- `maoR.glb` e `maoL.glb`: mãos genéricas do projeto WebXR Input Profiles (pacote @webxr-input-profiles/assets), licença MIT.
 - pasta `sons/`: arquivos de áudio do "Free Classic Weapons Pack", de Stein Games (itch.io), convertidos para mp3.
