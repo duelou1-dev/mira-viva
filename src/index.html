@@ -141,7 +141,7 @@ button,input{font-family:inherit}
       <h1>MIRA <b>VIVA</b></h1>
     </div>
     <p class="sub">Seu celular vira a arma. O lugar onde você está vira a arena.</p>
-    <span class="selo">VERSÃO DE TESTE 0.7</span>
+    <span class="selo">VERSÃO DE TESTE 0.8</span>
     <label class="campo" for="nome">SEU APELIDO</label>
     <input class="txt" id="nome" maxlength="14" autocomplete="off" placeholder="Jogador">
     <div class="sep"></div>
@@ -452,41 +452,44 @@ function inicia3D(){
   }catch(e){ren=null;}
 }
 // armas reais (dominio publico), guardadas no repositorio do jogo; enquanto nao chegam, valem as provisorias
-var REAIS='https://cdn.jsdelivr.net/gh/duelou1-dev/mira-viva@4fa4bc4d2e69524a634ce46179664bc3257feab1/modelos/';
+var REAIS='https://cdn.jsdelivr.net/gh/duelou1-dev/mira-viva@92b17a4b7eb661cbb15e895b352d0e36f3a5898b/modelos/';
 var REAL=[
  {arq:'pistola.glb',jan:[.013,.078,-.07],boca:[0,.075,-.19],pos:[0,-.1,-.4],fogo:.09,trilho:[.089,.02],ferro:.091},
  {arq:'fuzil.glb',jan:[.022,.092,-.2],osso:'SLIDE',curso:.07,boca:[0,.096,-.71],pos:[0,-.2,-.19],adsZ:-.27,fogo:.14,trilho:[.141,-.168],ferro:.146},
  {arq:'precisao.glb',jan:[.022,.034,-.16],osso:'BOLT',curso:.09,boca:[0,.031,-.745],pos:[0,-.094,-.36],fogo:.2,trilho:[.051,-.143],ferro:.056}
 ];
-// maos de luva segurando cada arma (modelo de dominio publico), posadas por arma
-var MAOS=[{"R":{"inv":true,"sinal":-1,"p":[0.0,0.0,0.08],"f":[0.2,0.3,-0.93],"n":[-0.93,0,-0.2],"dedos":{"Index":[35,60,30],"Middle":[80,90,45]},"polegar":[0,60,0,0,0],"pulso":[25,40]},"L":{"sinal":-1,"p":[0.0,-0.012,0.078],"f":[-0.2,0.3,-0.93],"n":[0.93,0,-0.2],"dedos":{"Index":[80,90,45],"Middle":[80,90,45]},"polegar":[0,-60,0,0,0],"pulso":[-25,-40]},"tam":0.18},{"R":{"inv":true,"sinal":-1,"p":[0,-0.015,0.07],"f":[0.2,0.3,-0.93],"n":[-0.93,0,-0.2],"dedos":{"Index":[35,60,30],"Middle":[80,90,45]},"polegar":[0,60,0,0,0],"pulso":[25,40]},"L":{"sinal":-1,"p":[-0.06,0.06,-0.25],"f":[0.25,0.1,-0.95],"n":[0.7,-0.7,0],"dedos":{"Index":[75,80,40],"Middle":[75,80,40]},"polegar":[0,-60,0,0,0],"pulso":[-25,-40]},"tam":0.18},{"R":{"inv":true,"sinal":-1,"p":[0,-0.065,0.11],"f":[0.2,0.5,-0.85],"n":[-0.93,0,-0.2],"dedos":{"Index":[35,60,30],"Middle":[80,90,45]},"polegar":[0,60,0,0,0],"pulso":[25,40]},"L":{"sinal":-1,"p":[-0.035,-0.045,-0.21],"f":[0.35,0.25,-0.9],"n":[0.3,0.95,0],"dedos":{"Index":[75,80,40],"Middle":[75,80,40]},"polegar":[0,-60,0,0,0],"pulso":[0,0]},"tam":0.18}];
-// posa um braco do modelo segurando a arma. Tudo em coordenadas do grupo da arma (cano para -z).
-function posaBraco(T,raiz,S,c){
-  var B=function(n){return raiz.getObjectByName(n+S)||raiz.getObjectByName(n+'.'+S)||raiz.getObjectByName(n+'_'+S)||raiz.getObjectByName(n+S.replace('.',''));};
-  raiz.updateMatrixWorld(true);
-  var wp=function(o){return o.getWorldPosition(new T.Vector3());};
-  var W=wp(B('Wrist')),K=wp(B('Middle2')),I=wp(B('Index2')),L=wp(B('Little2'));
-  var f=K.clone().sub(W).normalize(),lat=I.clone().sub(L).normalize(),n=new T.Vector3().crossVectors(f,lat).normalize();if(c.inv)n.negate();
+// maos de luva segurando cada arma (modelo liso de uso livre), posadas por arma
+var MAOS=[{"R":{"p":[0.0,-0.015,0.08],"f":[0.2,0.3,-0.93],"n":[-0.93,0,-0.2],"dedos":{"Index":[10,50,40],"Middle":[80,90,45]},"polegar":[0,55,0,10,10],"braco":[0.25,-0.55,0.8]},"L":{"p":[0.0,-0.027,0.078],"f":[-0.2,0.3,-0.93],"n":[0.93,0,-0.2],"dedos":{"Index":[80,90,45],"Middle":[80,90,45]},"polegar":[0,-55,0,10,10],"braco":[-0.25,-0.55,0.8],"rec":[0,-0.1,0.03]}},{"R":{"p":[0,-0.03,0.07],"f":[0.2,0.3,-0.93],"n":[-0.93,0,-0.2],"dedos":{"Index":[10,50,40],"Middle":[80,90,45]},"polegar":[0,55,0,10,10],"braco":[0.25,-0.55,0.8]},"L":{"p":[-0.06,0.085,-0.25],"f":[0.25,0.1,-0.95],"n":[0.7,-0.7,0],"dedos":{"Index":[70,80,40],"Middle":[70,80,40]},"polegar":[0,-40,0,10,10],"braco":[-0.3,-0.5,0.8],"rec":[0.04,-0.14,0.1]}},{"R":{"p":[0,-0.075,0.11],"f":[0.2,0.5,-0.85],"n":[-0.93,0,-0.2],"dedos":{"Index":[10,50,40],"Middle":[80,90,45]},"polegar":[0,55,0,10,10],"braco":[0.25,-0.55,0.8]},"L":{"p":[-0.035,-0.045,-0.21],"f":[0.35,0.25,-0.9],"n":[0.3,0.95,0],"dedos":{"Index":[70,80,40],"Middle":[70,80,40]},"polegar":[0,-40,0,10,10],"braco":[-0.3,-0.5,0.8],"rec":[0.02,-0.06,0.09]}}];
+// mao de luva (modelo liso, licenca MIT) posada na arma, com manga. Coordenadas do grupo da arma (cano para -z).
+function fazMao(T,cena,S,c){
+  var g=new T.Group(),D=Math.PI/180,J=function(n){return cena.getObjectByName(n);};
+  cena.updateMatrixWorld(true);
+  var ded={Index:'index-finger',Middle:'middle-finger',Ring:'ring-finger',Little:'pinky-finger'},cad={},k;
+  for(k in ded)cad[k]=['-phalanx-proximal','-phalanx-intermediate','-phalanx-distal','-tip'].map(function(x){return J(ded[k]+x);});
+  cad.Thumb=['thumb-metacarpal','thumb-phalanx-proximal','thumb-phalanx-distal','thumb-tip'].map(J);
+  var W=J('wrist').position.clone(),K=cad.Middle[0].position.clone(),I=cad.Index[0].position.clone(),L=cad.Little[0].position.clone();
+  var f=K.clone().sub(W).normalize(),lat=I.clone().sub(L).normalize(),n=new T.Vector3().crossVectors(f,lat).normalize();if(S==='R')n.negate();
   lat=new T.Vector3().crossVectors(n,f).normalize();
-  var gira=function(b,eixo,ang){if(!b||!ang)return;var q=b.getWorldQuaternion(new T.Quaternion()).invert(),e=eixo.clone().applyQuaternion(q).normalize();b.quaternion.multiply(new T.Quaternion().setFromAxisAngle(e,ang));raiz.updateMatrixWorld(true);};
-  var D=Math.PI/180,k;
-  if(c.pulso){gira(B('Wrist'),n,c.pulso[0]*D);gira(B('Wrist'),lat,c.pulso[1]*D);K=wp(B('Middle2'));I=wp(B('Index2'));L=wp(B('Little2'));f=K.clone().sub(W).normalize();lat=I.clone().sub(L).normalize();n=new T.Vector3().crossVectors(f,lat).normalize();if(c.inv)n.negate();lat=new T.Vector3().crossVectors(n,f).normalize();}
-  ['Index','Middle','Ring','Little'].forEach(function(d){var a=c.dedos[d]||c.dedos.Middle;for(k=0;k<3;k++)gira(B(d+(k+2)),lat,a[k]*D*(c.sinal||1));if(a[3])gira(B(d+'2'),n,a[3]*D);});
-  var p=c.polegar||[];gira(B('Thumb1'),f,(p[0]||0)*D);gira(B('Thumb1'),n,(p[1]||0)*D);gira(B('Thumb1'),lat,(p[2]||0)*D);gira(B('Thumb2'),lat,(p[3]||0)*D);gira(B('Thumb3'),lat,(p[4]||0)*D);
-  // leva a mao ao lugar: frente da mao -> c.f, palma -> c.n, pulso -> c.p
+  // as juntas sao soltas (nao encadeadas): girar uma junta leva junto as seguintes do mesmo dedo
+  var gira=function(ch,i,eixo,ang){if(!ang)return;var q=new T.Quaternion().setFromAxisAngle(eixo,ang),P=ch[i].position.clone(),j;for(j=i;j<ch.length;j++){ch[j].position.sub(P).applyQuaternion(q).add(P);ch[j].quaternion.premultiply(q);}};
+  ['Index','Middle','Ring','Little'].forEach(function(d){var a=c.dedos[d]||c.dedos.Middle;for(var i=0;i<3;i++)gira(cad[d],i,lat,-a[i]*D);});
+  var p=c.polegar||[];gira(cad.Thumb,0,f,(p[0]||0)*D);gira(cad.Thumb,0,n,(p[1]||0)*D);gira(cad.Thumb,0,lat,(p[2]||0)*D);gira(cad.Thumb,1,lat,(p[3]||0)*D);gira(cad.Thumb,2,lat,(p[4]||0)*D);
+  // gatilho: o indicador fecha um pouco mais a partir da junta do meio
+  var base=cad.Index.slice(1).map(function(o){return {o:o,p:o.position.clone(),q:o.quaternion.clone()};}),P0=cad.Index[1].position.clone();
+  g.userData.gatilho=function(t){var q=new T.Quaternion().setFromAxisAngle(lat,-t*22*D);base.forEach(function(b){b.o.position.copy(b.p).sub(P0).applyQuaternion(q).add(P0);b.o.quaternion.copy(b.q).premultiply(q);});};
   var ft=new T.Vector3().fromArray(c.f).normalize(),nt=new T.Vector3().fromArray(c.n);nt.sub(ft.clone().multiplyScalar(nt.dot(ft))).normalize();var lt=new T.Vector3().crossVectors(nt,ft);
-  var m0=new T.Matrix4().makeBasis(f,n,lat),m1=new T.Matrix4().makeBasis(ft,nt,lt),R=m1.multiply(m0.invert());
-  var up=B('UpperArm'),M=new T.Matrix4().makeTranslation(c.p[0],c.p[1],c.p[2]).multiply(R).multiply(new T.Matrix4().makeTranslation(-W.x,-W.y,-W.z)).multiply(up.matrixWorld);
-  M.premultiply(up.parent.matrixWorld.clone().invert());M.decompose(up.position,up.quaternion,up.scale);raiz.updateMatrixWorld(true);
-}
-function fazMaos(T,cena,cfg){
-  var g=new T.Group();g.add(cena);
-  // tamanho: do pulso a ponta do dedo medio = 18 cm
-  cena.updateMatrixWorld(true);var a=cena.getObjectByName('WristR')||cena.getObjectByName('Wrist.R'),b=cena.getObjectByName('Middle4R')||cena.getObjectByName('Middle4.R');
-  var d=a.getWorldPosition(new T.Vector3()).distanceTo(b.getWorldPosition(new T.Vector3()));cena.scale.multiplyScalar((cfg.tam||.165)/d);
-  cena.traverse(function(o){if(o.isMesh||o.isSkinnedMesh){o.frustumCulled=false;if(o.material){var mp=o.material.map;o.material=new T.MeshStandardMaterial({map:mp,color:cfg.cor||0x0b0d10,roughness:.8,metalness:0,skinning:true,side:T.DoubleSide});}}});
-  if(cfg.R)posaBraco(T,cena,'R',cfg.R);
-  if(cfg.L)posaBraco(T,cena,'L',cfg.L);else{var u=cena.getObjectByName('UpperArmL')||cena.getObjectByName('UpperArm.L');if(u)u.scale.setScalar(.0001);}
+  var R=new T.Matrix4().makeBasis(ft,nt,lt).multiply(new T.Matrix4().makeBasis(f,n,lat).invert()),e=c.tam||1.05;
+  var M=new T.Matrix4().makeTranslation(c.p[0],c.p[1],c.p[2]).multiply(R).multiply(new T.Matrix4().makeScale(e,e,e)).multiply(new T.Matrix4().makeTranslation(-W.x,-W.y,-W.z));
+  cena.matrixAutoUpdate=false;cena.matrix.copy(M);
+  var luva=new T.MeshStandardMaterial({color:c.cor||0x050607,roughness:.85,metalness:0,skinning:true});luva.envMapIntensity=.22;
+  cena.traverse(function(o){if(o.isMesh||o.isSkinnedMesh){o.frustumCulled=false;o.material=luva;}});
+  g.add(cena);
+  // manga arredondada saindo do pulso, com punho
+  var dir=new T.Vector3().fromArray(c.braco||[0,-.5,1]).normalize(),comp=.42,pw=new T.Vector3().fromArray(c.p);
+  var mg=new T.Mesh(new T.CylinderGeometry(.031*e,.041*e,comp,24,1,false),(function(){var mm=new T.MeshStandardMaterial({color:0x04060a,roughness:.95,metalness:0});mm.envMapIntensity=.15;return mm;})());
+  var qd=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,-1,0),dir);mg.quaternion.copy(qd);mg.position.copy(pw).add(dir.clone().multiplyScalar(comp/2-.02));mg.scale.z=.86;g.add(mg);
+  var pu=new T.Mesh(new T.CylinderGeometry(.0335*e,.0345*e,.03,24,1,false),(function(){var mm=new T.MeshStandardMaterial({color:0x0b0c0e,roughness:.6,metalness:.1});mm.envMapIntensity=.3;return mm;})());
+  pu.quaternion.copy(qd);pu.position.copy(pw).add(dir.clone().multiplyScalar(-.004));pu.scale.z=.86;g.add(pu);
   return g;
 }
 function carregaReais(){
@@ -499,7 +502,7 @@ function carregaReais(){
       // pecas que se mexem: ferrolho e carregador (posicao de repouso e posicao deslocada)
       try{w.updateMatrixWorld(true);var acha=function(n,dx,dy,dz){var o=gl.scene.getObjectByName(n);if(!o||!o.parent)return null;var a=o.position.clone(),b=o.getWorldPosition(new T.Vector3());b.x+=dx;b.y+=dy;b.z+=dz;o.parent.worldToLocal(b);return {o:o,a:a,b:b};};
         if(c.osso)w.userData.osso=acha(c.osso,0,0,c.curso);w.userData.pente=acha('MAGAZINE',0,-.13,.02);}catch(e2){}w.visible=modelos[i].visible;gp.remove(modelos[i]);gp.add(w);modelos[i]=w;aplicaOptica(i);
-      ld.load(REAIS+'maos.glb',function(gm){try{w.add(fazMaos(T,gm.scene,MAOS[i]));}catch(e3){}},undefined,function(){});}catch(e){}
+      ['R','L'].forEach(function(S){ld.load(REAIS+'mao'+S+'.glb',function(gm){try{var m=fazMao(T,gm.scene,S,MAOS[i][S]);m.userData.rec=MAOS[i][S].rec;w.add(m);w.userData['mao'+S]=m;}catch(e3){}},undefined,function(){});});}catch(e){}
   },undefined,function(){});});
 }
 function desenha3D(agora,W,H){
@@ -521,6 +524,8 @@ function desenha3D(agora,W,H){
   gp.rotation.set(.02*rl+coice*.11*(1-adsT*.7),.09*rl*(1-adsT),rz);
   if(u.fer)u.fer.position.z=u.rec*Math.min(1,coice*1.5);
   if(u.osso){var kf=ARMAS[ia].id==='precisao'?(function(d){return d>280&&d<820?Math.sin(Math.PI*(d-280)/540):0;})(agora-ultimoTiro):Math.min(1,coice*2.2);u.osso.o.position.lerpVectors(u.osso.a,u.osso.b,kf);}
+  if(u.maoR)u.maoR.userData.gatilho(Math.min(1,coice*1.6));
+  if(u.maoL&&u.maoL.userData.rec){var km=recarregando?Math.min(1,Math.sin(Math.PI*Math.min(1,(agora-recIni)/(recFim-recIni)))*1.5):0,rc=u.maoL.userData.rec;u.maoL.position.set(rc[0]*km,rc[1]*km,rc[2]*km);}
   if(u.pente){var kp=recarregando?Math.min(1,Math.sin(Math.PI*Math.min(1,(agora-recIni)/(recFim-recIni)))*1.6):0;u.pente.o.position.lerpVectors(u.pente.a,u.pente.b,kp);}
   gp.visible=!(mirando&&optica().tubo&&adsT>.8);
   if(clarT>agora){fogo.visible=true;fogo.position.set(u.boca[0],u.boca[1],u.boca[2]);var e=u.fogo*(.8+Math.random()*.5);fogo.scale.set(e,e,e);fogo.rotation.z=Math.random()*6.28;
@@ -916,7 +921,7 @@ function quadro(agora){
   }else grande(null);
   if(avisoT&&agora>avisoT){$('aviso').style.opacity=0;avisoT=0;}
 }
-window.__mv={analisa:analisa,estado:function(){return {alvo:!!window.__alvo,sons:Object.keys(bufs).length,maos:modelos?modelos.map(function(m){var n=0;m.traverse(function(o){if(o.isSkinnedMesh&&/Cube/.test(o.name))n++;});return n;}):[],modo:modo,zona:zona,ok:!!(res&&res.ok),perto:!!(res&&res.perto),firmes:firmes,masc:!!masc,mascAlfa:mascAlfa,poseOk:poseOk,arma:ARMAS[ia].id,municao:municao[ia],fase:est&&est.fase,est:est,treino:treino,eu:eu,tres:!!ren,mirando:mirando,opt:sel.slice(),reais:modelos.map(function(m){return !m.userData.rec&&m.children.length<12;})};},atirar:atirar,trocar:trocar,t3:function(){return {ren:ren,cena:cena,cam:camG,gp:gp,modelos:modelos};}};
+window.__mv={analisa:analisa,estado:function(){return {alvo:!!window.__alvo,sons:Object.keys(bufs).length,maos:modelos?modelos.map(function(m){return (m.userData.maoR?1:0)+(m.userData.maoL?1:0);}):[],modo:modo,zona:zona,ok:!!(res&&res.ok),perto:!!(res&&res.perto),firmes:firmes,masc:!!masc,mascAlfa:mascAlfa,poseOk:poseOk,arma:ARMAS[ia].id,municao:municao[ia],fase:est&&est.fase,est:est,treino:treino,eu:eu,tres:!!ren,mirando:mirando,opt:sel.slice(),reais:modelos.map(function(m){return !m.userData.rec&&m.children.length<12;})};},atirar:atirar,trocar:trocar,t3:function(){return {ren:ren,cena:cena,cam:camG,gp:gp,modelos:modelos};}};
 });
 </script>
 </body>
