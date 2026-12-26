@@ -141,7 +141,7 @@ button,input{font-family:inherit}
       <h1>MIRA <b>VIVA</b></h1>
     </div>
     <p class="sub">Seu celular vira a arma. O lugar onde você está vira a arena.</p>
-    <span class="selo">VERSÃO DE TESTE 0.6</span>
+    <span class="selo">VERSÃO DE TESTE 0.7</span>
     <label class="campo" for="nome">SEU APELIDO</label>
     <input class="txt" id="nome" maxlength="14" autocomplete="off" placeholder="Jogador">
     <div class="sep"></div>
@@ -415,7 +415,7 @@ function aplicaOptica(i){
   var c=w.userData.real,o=OPT[sel[i]];
   if(w.userData.og)w.remove(w.userData.og);
   var og=optica3D(sel[i]);og.position.set(0,c.trilho[0],c.trilho[1]);w.add(og);w.userData.og=og;
-  w.userData.ads=[0,-(o.alt?c.trilho[0]+o.alt:c.ferro),c.pos[2]+.07];
+  w.userData.ads=[0,-(o.alt?c.trilho[0]+o.alt:c.ferro),c.adsZ||c.pos[2]+.07];
 }
 function inicia3D(){
   if(ren||!T)return;
@@ -455,11 +455,11 @@ function inicia3D(){
 var REAIS='https://cdn.jsdelivr.net/gh/duelou1-dev/mira-viva@4fa4bc4d2e69524a634ce46179664bc3257feab1/modelos/';
 var REAL=[
  {arq:'pistola.glb',jan:[.013,.078,-.07],boca:[0,.075,-.19],pos:[0,-.1,-.4],fogo:.09,trilho:[.089,.02],ferro:.091},
- {arq:'fuzil.glb',jan:[.022,.092,-.2],osso:'SLIDE',curso:.07,boca:[0,.096,-.71],pos:[0,-.18,-.34],fogo:.14,trilho:[.141,-.168],ferro:.146},
+ {arq:'fuzil.glb',jan:[.022,.092,-.2],osso:'SLIDE',curso:.07,boca:[0,.096,-.71],pos:[0,-.2,-.19],adsZ:-.27,fogo:.14,trilho:[.141,-.168],ferro:.146},
  {arq:'precisao.glb',jan:[.022,.034,-.16],osso:'BOLT',curso:.09,boca:[0,.031,-.745],pos:[0,-.094,-.36],fogo:.2,trilho:[.051,-.143],ferro:.056}
 ];
 // maos de luva segurando cada arma (modelo de dominio publico), posadas por arma
-var MAOS=[{"R":{"inv":true,"sinal":-1,"p":[0.0,0.0,0.08],"f":[0.2,0.3,-0.93],"n":[-0.93,0,-0.2],"dedos":{"Index":[35,60,30],"Middle":[80,90,45]},"polegar":[0,60,0,0,0],"pulso":[25,40]},"L":{"sinal":-1,"p":[0.0,-0.012,0.078],"f":[-0.2,0.3,-0.93],"n":[0.93,0,-0.2],"dedos":{"Index":[80,90,45],"Middle":[80,90,45]},"polegar":[0,-60,0,0,0],"pulso":[-25,-40]},"tam":0.18},{"R":{"inv":true,"sinal":-1,"p":[0,-0.015,0.07],"f":[0.2,0.3,-0.93],"n":[-0.93,0,-0.2],"dedos":{"Index":[35,60,30],"Middle":[80,90,45]},"polegar":[0,60,0,0,0],"pulso":[25,40]},"L":{"sinal":-1,"p":[-0.035,0.005,-0.27],"f":[0.35,0.25,-0.9],"n":[0.3,0.95,0],"dedos":{"Index":[75,80,40],"Middle":[75,80,40]},"polegar":[0,-60,0,0,0],"pulso":[0,0]},"tam":0.18},{"R":{"inv":true,"sinal":-1,"p":[0,-0.065,0.11],"f":[0.2,0.5,-0.85],"n":[-0.93,0,-0.2],"dedos":{"Index":[35,60,30],"Middle":[80,90,45]},"polegar":[0,60,0,0,0],"pulso":[25,40]},"L":{"sinal":-1,"p":[-0.035,-0.045,-0.21],"f":[0.35,0.25,-0.9],"n":[0.3,0.95,0],"dedos":{"Index":[75,80,40],"Middle":[75,80,40]},"polegar":[0,-60,0,0,0],"pulso":[0,0]},"tam":0.18}];
+var MAOS=[{"R":{"inv":true,"sinal":-1,"p":[0.0,0.0,0.08],"f":[0.2,0.3,-0.93],"n":[-0.93,0,-0.2],"dedos":{"Index":[35,60,30],"Middle":[80,90,45]},"polegar":[0,60,0,0,0],"pulso":[25,40]},"L":{"sinal":-1,"p":[0.0,-0.012,0.078],"f":[-0.2,0.3,-0.93],"n":[0.93,0,-0.2],"dedos":{"Index":[80,90,45],"Middle":[80,90,45]},"polegar":[0,-60,0,0,0],"pulso":[-25,-40]},"tam":0.18},{"R":{"inv":true,"sinal":-1,"p":[0,-0.015,0.07],"f":[0.2,0.3,-0.93],"n":[-0.93,0,-0.2],"dedos":{"Index":[35,60,30],"Middle":[80,90,45]},"polegar":[0,60,0,0,0],"pulso":[25,40]},"L":{"sinal":-1,"p":[-0.06,0.06,-0.25],"f":[0.25,0.1,-0.95],"n":[0.7,-0.7,0],"dedos":{"Index":[75,80,40],"Middle":[75,80,40]},"polegar":[0,-60,0,0,0],"pulso":[-25,-40]},"tam":0.18},{"R":{"inv":true,"sinal":-1,"p":[0,-0.065,0.11],"f":[0.2,0.5,-0.85],"n":[-0.93,0,-0.2],"dedos":{"Index":[35,60,30],"Middle":[80,90,45]},"polegar":[0,60,0,0,0],"pulso":[25,40]},"L":{"sinal":-1,"p":[-0.035,-0.045,-0.21],"f":[0.35,0.25,-0.9],"n":[0.3,0.95,0],"dedos":{"Index":[75,80,40],"Middle":[75,80,40]},"polegar":[0,-60,0,0,0],"pulso":[0,0]},"tam":0.18}];
 // posa um braco do modelo segurando a arma. Tudo em coordenadas do grupo da arma (cano para -z).
 function posaBraco(T,raiz,S,c){
   var B=function(n){return raiz.getObjectByName(n+S)||raiz.getObjectByName(n+'.'+S)||raiz.getObjectByName(n+'_'+S)||raiz.getObjectByName(n+S.replace('.',''));};
@@ -539,7 +539,7 @@ function carregaPose(){
   if(poseP)return poseP;
   poseP=carregaScript(MP+'pose.js').then(function(){
     pose=new window.Pose({locateFile:function(f){return MP+f;}});
-    pose.setOptions({modelComplexity:0,smoothLandmarks:true,enableSegmentation:true,smoothSegmentation:true,minDetectionConfidence:0.6,minTrackingConfidence:0.6});
+    pose.setOptions({modelComplexity:1,smoothLandmarks:true,enableSegmentation:true,smoothSegmentation:true,minDetectionConfidence:0.75,minTrackingConfidence:0.75});
     pose.onResults(function(r){
       var vw=cam.videoWidth,vh=cam.videoHeight;
       res=r.poseLandmarks&&vw?analisa(r.poseLandmarks,vw,vh):null;resT=performance.now();
@@ -579,18 +579,22 @@ function dentro(q,p){var c=false;for(var i=0,j=q.length-1;i<q.length;j=i++){var 
 var MEMBROS=[[11,13],[13,15],[12,14],[14,16],[23,25],[25,27],[24,26],[26,28]];
 function analisa(l,vw,vh){
   function pt(i,min){var a=l[i];if(!a||(a.visibility!==undefined&&a.visibility<(min||0.4)))return null;return [a.x*vw,a.y*vh];}
-  var nz=pt(0,0.65),so=pt(11,0.65),sd=pt(12,0.65);
+  var nz=pt(0,0.8),so=pt(11,0.8),sd=pt(12,0.8);
   if(!nz||!so||!sd)return null;
+  // um rosto de verdade (os dois olhos) e mais corpo alem dos ombros: quadris ou os dois cotovelos
+  var ol1=pt(2,0.75),ol2=pt(5,0.75);if(!ol1||!ol2)return null;
+  if(!((pt(23,0.6)&&pt(24,0.6))||(pt(13,0.6)&&pt(14,0.6))))return null;
   var sw=dist(so,sd),md=Math.min(vw,vh),om=[(so[0]+sd[0])/2,(so[1]+sd[1])/2];
   var qe=pt(23,0.5),qd=pt(24,0.5),tl=0;
   if(qe&&qd){var qm=[(qe[0]+qd[0])/2,(qe[1]+qd[1])/2];tl=dist(om,qm);if(qm[1]<om[1])return null;}
   var esc=Math.max(sw,tl*0.45);                       // escala do corpo, mesmo de lado
   if(esc<md*0.03)return null;                         // longe demais para confiar
-  if(tl&&(tl<sw*0.5||tl>Math.max(sw,1)*7))return null;
+  if(tl&&(tl<sw*0.7||tl>Math.max(sw,1)*5))return null;
+  if(ol1[1]>om[1]||ol2[1]>om[1]||dist(ol1,nz)>esc*0.6||dist(ol2,nz)>esc*0.6)return null;
   var sobe=om[1]-nz[1];
-  if(sobe<esc*0.15||sobe>esc*2.4)return null;         // cabeca tem que estar acima dos ombros
+  if(sobe<esc*0.25||sobe>esc*1.8)return null;         // cabeca tem que estar acima dos ombros
   if(Math.abs(nz[0]-om[0])>esc*0.9)return null;
-  if(Math.abs(so[1]-sd[1])>esc*0.8)return null;
+  if(Math.abs(so[1]-sd[1])>esc*0.55)return null;
   if(sw>md*0.45)return {ok:false,perto:true};         // colado na camera (inclusive o proprio corpo)
   var c=[vw/2,vh/2],oe=pt(7,0.5),od=pt(8,0.5);
   var rc=Math.max(oe&&od?dist(oe,od)*0.8:0,esc*0.34);
@@ -598,7 +602,7 @@ function analisa(l,vw,vh){
   var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
   for(var i=0;i<33;i++){var q=pt(i);if(!q)continue;if(q[0]<x0)x0=q[0];if(q[0]>x1)x1=q[0];if(q[1]<y0)y0=q[1];if(q[1]>y1)y1=q[1];}
   y0=Math.min(y0,nz[1]-rc*1.3);
-  var r={ok:true,zona:null,caixa:[x0-folga*2,y0,x1+folga*2,y1+folga]};
+  var r={ok:true,zona:null,caixa:[x0-folga*2,y0,x1+folga*2,y1+folga],nz:[nz[0]/vw,nz[1]/vh],om:[om[0]/vw,om[1]/vh]};
   if(dist(nz,c)<=rc+folga){r.zona='cabeca';return r;}
   if(!qe||!qd){var nx=-(sd[1]-so[1]),ny=sd[0]-so[0];if(ny<0){nx=-nx;ny=-ny;}qe=[so[0]+nx*1.5,so[1]+ny*1.5];qd=[sd[0]+nx*1.5,sd[1]+ny*1.5];}
   if(dentro([so,sd,qd,qe],c)||distSeg(c,so,qe)<=folga||distSeg(c,sd,qd)<=folga||distSeg(c,so,sd)<=folga){r.zona='tronco';return r;}
@@ -607,6 +611,15 @@ function analisa(l,vw,vh){
 }
 // a mira esta sobre o contorno real do corpo? (null = contorno indisponivel)
 var mcv=document.createElement('canvas');mcv.width=mcv.height=64;var mg=mcv.getContext('2d',{willReadFrequently:true});
+var md64=null,mdO=0;
+// o contorno bate com uma pessoa? rosto e peito dentro dele, e ele nao toma a tela toda (false = nao e pessoa)
+function contornoPessoa(r){
+  if(!md64||!r.nz)return null;
+  var tot=0,i;for(i=mdO;i<md64.length;i+=4)if(md64[i]>110)tot++;
+  var fr=tot/4096;if(fr<0.004||fr>0.6)return false;
+  var em=function(q){var x=Math.max(0,Math.min(63,Math.round(q[0]*64))),y=Math.max(0,Math.min(63,Math.round(q[1]*64)));return md64[(y*64+x)*4+mdO]>110;};
+  return em(r.nz)&&em(r.om);
+}
 function naSilhueta(){
   if(!masc)return null;
   try{
@@ -614,7 +627,7 @@ function naSilhueta(){
     var d=mg.getImageData(0,0,64,64).data;
     if(mascAlfa===null){var min=255,max=0;for(var i=3;i<d.length;i+=16){if(d[i]<min)min=d[i];if(d[i]>max)max=d[i];}if(max-min>60)mascAlfa=true;else if(max>200){mascAlfa=false;}}
     if(mascAlfa===null)return null;
-    var n=0,o=mascAlfa?3:0;
+    var n=0,o=mascAlfa?3:0;md64=d;mdO=o;
     for(var y=30;y<=34;y++)for(var x=30;x<=34;x++)if(d[(y*64+x)*4+o]>110)n++;
     return n>=5;
   }catch(e){return null;}
@@ -860,7 +873,7 @@ function quadro(agora){
   if($('baixa').classList.contains('on')!==fraco){$('baixa').classList.toggle('on',fraco);cam.style.filter=fraco?'saturate(.3) contrast(1.1)':'';}
   if(fraco&&agora-batT>850){batT=agora;som.coracao();}
   $('vinh').style.opacity=(mirando&&!optica().tubo?adsT*.75:0).toFixed(2);
-  var r=(res&&agora-resT<450)?res:null,valido=!!(r&&r.ok&&firmes>=3),sil=valido?naSilhueta():null;
+  var r=(res&&agora-resT<450)?res:null,sil=(r&&r.ok)?naSilhueta():null,valido=!!(r&&r.ok&&firmes>=6&&contornoPessoa(r)!==false);window.__alvo=valido;
   zona=!valido?null:sil===null?r.zona:sil?(r.zona||'membro'):null;
   var ativo=podeAtirar()||modo==='treino';
   $('mira').classList.toggle('alvo',!!zona&&ativo);
@@ -903,7 +916,7 @@ function quadro(agora){
   }else grande(null);
   if(avisoT&&agora>avisoT){$('aviso').style.opacity=0;avisoT=0;}
 }
-window.__mv={analisa:analisa,estado:function(){return {sons:Object.keys(bufs).length,maos:modelos?modelos.map(function(m){var n=0;m.traverse(function(o){if(o.isSkinnedMesh&&/Cube/.test(o.name))n++;});return n;}):[],modo:modo,zona:zona,ok:!!(res&&res.ok),perto:!!(res&&res.perto),firmes:firmes,masc:!!masc,mascAlfa:mascAlfa,poseOk:poseOk,arma:ARMAS[ia].id,municao:municao[ia],fase:est&&est.fase,est:est,treino:treino,eu:eu,tres:!!ren,mirando:mirando,opt:sel.slice(),reais:modelos.map(function(m){return !m.userData.rec&&m.children.length<12;})};},atirar:atirar,trocar:trocar,t3:function(){return {ren:ren,cena:cena,cam:camG,gp:gp,modelos:modelos};}};
+window.__mv={analisa:analisa,estado:function(){return {alvo:!!window.__alvo,sons:Object.keys(bufs).length,maos:modelos?modelos.map(function(m){var n=0;m.traverse(function(o){if(o.isSkinnedMesh&&/Cube/.test(o.name))n++;});return n;}):[],modo:modo,zona:zona,ok:!!(res&&res.ok),perto:!!(res&&res.perto),firmes:firmes,masc:!!masc,mascAlfa:mascAlfa,poseOk:poseOk,arma:ARMAS[ia].id,municao:municao[ia],fase:est&&est.fase,est:est,treino:treino,eu:eu,tres:!!ren,mirando:mirando,opt:sel.slice(),reais:modelos.map(function(m){return !m.userData.rec&&m.children.length<12;})};},atirar:atirar,trocar:trocar,t3:function(){return {ren:ren,cena:cena,cam:camG,gp:gp,modelos:modelos};}};
 });
 </script>
 </body>
