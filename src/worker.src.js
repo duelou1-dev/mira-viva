@@ -63,6 +63,8 @@ const GRANADAS = 2;          // granadas por rodada
 const PAVIO = 3000;          // tempo ate explodir, em milissegundos
 const DANO_GRANADA = 60;     // quem nao saiu de perto
 const DANO_GRANADA_LONGE = 15; // quem se afastou a tempo
+const MAX = 6;                  // jogadores por sala
+const TAM_CAD = 40;             // tamanho do cadastro de roupa de cada jogador
 const META = 3;                 // rodadas para vencer a partida
 const CONTAGEM = 3600;          // ms da contagem 3-2-1
 const PAUSA_RODADA = 4000;      // ms entre rodadas
@@ -169,14 +171,15 @@ export class Sala extends DurableObject {
 
   difundir(menos) {
     const s = this.s, j = {};
-    for (const k of Object.keys(s.j)) { const x = s.j[k]; j[k] = { nome: x.nome, vida: x.vida, pronto: x.pronto, vitorias: x.vitorias, fora: !!x.fora }; }
+    for (const k of Object.keys(s.j)) { const x = s.j[k]; j[k] = { nome: x.nome, vida: x.vida, pronto: x.pronto, vitorias: x.vitorias, fora: !!x.fora, time: x.time || 0, cad: !!x.cad, abates: x.abates || 0 }; }
     for (const w of this.vivos(menos)) {
       const a = w.deserializeAttachment();
       if (!a) continue;
       try {
         w.send(JSON.stringify({
           t: "estado", voce: a.id, granadas: GRANADAS, codigo: s.codigo, fase: s.fase, rodada: s.rodada, fimEm: s.fimEm,
-          agora: Date.now(), j: j, vencedorRodada: s.vencedorRodada, campeao: s.campeao, meta: META, vidaMax: VIDA
+          agora: Date.now(), j: j, vencedorRodada: s.vencedorRodada, campeao: s.campeao, meta: META, vidaMax: VIDA,
+          max: MAX, modo: s.modo || "todos", dono: s.dono || 0, timeVenceu: s.timeVenceu || 0, timeCampeao: s.timeCampeao || 0, pt: s.pt || { 1: 0, 2: 0 }
         }));
       } catch (e) {}
     }
@@ -199,14 +202,14 @@ export class Sala extends DurableObject {
     const agora = Date.now();
     if (u.pathname === "/criar") {
       if (this.s && (Object.keys(this.s.j).length > 0 || agora - (this.s.vazioEm || this.s.criadaEm) < LIMPEZA)) return json({ erro: "ocupada" }, 409);
-      this.s = { codigo: u.searchParams.get("codigo"), fase: "espera", rodada: 0, j: {}, fimEm: 0, criadaEm: agora, vazioEm: agora, vencedorRodada: 0, campeao: 0 };
+      this.s = { codigo: u.searchParams.get("codigo"), fase: "espera", rodada: 0, j: {}, fimEm: 0, criadaEm: agora, vazioEm: agora, vencedorRodada: 0, campeao: 0, modo: "todos", dono: 0, pt: { 1: 0, 2: 0 }, timeVenceu: 0, timeCampeao: 0 };
       await this.salvar();
       await this.agendar();
       return json({ ok: true });
     }
     if (u.pathname === "/info") {
       if (!this.s) return json({ existe: false });
-      return json({ existe: true, vagas: 2 - Object.keys(this.s.j).length });
+      return json({ existe: true, vagas: MAX - Object.keys(this.s.j).length, andamento: this.s.fase !== "espera" && this.s.fase !== "fim" });
     }
     // entrada por WebSocket
     if (!this.s) return this.recusa("Essa sala não existe. Confira o código.", 4004);
@@ -222,10 +225,12 @@ export class Sala extends DurableObject {
       for (const w of this.conexoes(id)) { try { w.serializeAttachment(null); w.close(4010, "substituida"); } catch (e) {} }
       s.j[id].fora = 0;
     } else {
-      if (Object.keys(s.j).length >= 2) return this.recusa("Essa sala já tem dois jogadores.", 4009);
-      id = s.j["1"] ? 2 : 1;
+      if (Object.keys(s.j).length >= MAX) return this.recusa("Essa sala já está cheia (" + MAX + " jogadores).", 4009);
+      if (s.fase !== "espera" && s.fase !== "fim" && Object.keys(s.j).length >= 2) return this.recusa("A partida dessa sala já começou. Espere acabar para entrar.", 4009);
+      for (let i = 1; i <= MAX; i++) if (!s.j[i]) { id = i; break; }
       if (!nome) nome = "Jogador " + id;
-      s.j[id] = { nome: nome, vida: VIDA, pronto: false, vitorias: 0, tk: tk, fora: 0 };
+      s.j[id] = { nome: nome, vida: VIDA, pronto: false, vitorias: 0, tk: tk, fora: 0, time: 0, cad: null, abates: 0 };
+      if (!s.dono || !s.j[s.dono]) s.dono = id;
       if (s.fase !== "espera") { s.fase = "espera"; this.zerar(); }
     }
     const par = new WebSocketPair();
@@ -235,40 +240,47 @@ export class Sala extends DurableObject {
     await this.salvar();
     await this.agendar();
     this.difundir();
+    // quem entra recebe os cadastros de roupa que ja existem
+    for (const k of Object.keys(s.j)) if (s.j[k].cad) { try { par[1].send(JSON.stringify({ t: "cad", id: Number(k), v: s.j[k].cad })); } catch (e) {} }
     return new Response(null, { status: 101, webSocket: par[0] });
   }
 
   zerar() {
-    for (const k of Object.keys(this.s.j)) { const j = this.s.j[k]; j.vida = VIDA; j.pronto = false; j.vitorias = 0; }
+    for (const k of Object.keys(this.s.j)) { const j = this.s.j[k]; j.vida = VIDA; j.pronto = false; j.vitorias = 0; j.abates = 0; }
     this.s.rodada = 0; this.s.vencedorRodada = 0; this.s.campeao = 0; this.s.fimEm = 0;
+    this.s.pt = { 1: 0, 2: 0 }; this.s.timeVenceu = 0; this.s.timeCampeao = 0;
   }
 
   comecarContagem() {
     const s = this.s;
     for (const k of Object.keys(s.j)) { s.j[k].vida = VIDA; s.j[k].gr = 0; s.j[k].grVem = 0; s.j[k].grEm = 0; }
+    s.vencedorRodada = 0; s.timeVenceu = 0;
     s.fase = "contagem";
     s.fimEm = Date.now() + CONTAGEM;
   }
 
   async webSocketMessage(ws, texto) {
-    if (typeof texto !== "string" || texto.length > 200 || !this.s) return;
+    if (typeof texto !== "string" || texto.length > 700 || !this.s) return;
     let m;
     try { m = JSON.parse(texto); } catch (e) { return; }
     const a = ws.deserializeAttachment();
     if (!a) return;
-    const s = this.s, eu = s.j[a.id], outroId = a.id === 1 ? 2 : 1, outro = s.j[outroId];
+    const s = this.s, eu = s.j[a.id];
     if (!eu) return;
+    const ids = Object.keys(s.j).map(Number), emTimes = s.modo === "times" && ids.length > 2;
+    // quem e o alvo desta mensagem: com 2 na sala e sempre o outro; com mais gente, o jogador indicado (vivo, presente e de outro time)
+    let outroId = 0;
+    if (ids.length === 2) outroId = ids[0] === a.id ? ids[1] : ids[0];
+    else { const q = Number(m.alvo); if (q && q !== a.id && s.j[q]) outroId = q; }
+    let outro = outroId ? s.j[outroId] : null;
+    if (outro && emTimes && (outro.time || 0) === (eu.time || 0)) outro = null;
 
     if (m.t === "sair") {
       // saida por vontade propria: libera a vaga na hora
       delete s.j[a.id];
       ws.serializeAttachment(null);
-      if (Object.keys(s.j).length > 0) {
-        const estavaJogando = s.fase !== "espera";
-        s.fase = "espera";
-        this.zerar();
-        for (const w of this.vivos(ws)) { try { w.send(JSON.stringify({ t: "saiu", jogando: estavaJogando })); } catch (e) {} }
-      } else s.vazioEm = Date.now();
+      if (Object.keys(s.j).length > 0) await this.aposSaida(ws);
+      else s.vazioEm = Date.now();
       await this.salvar();
       await this.agendar();
       this.difundir(ws);
@@ -276,10 +288,33 @@ export class Sala extends DurableObject {
       return;
     }
 
+    // dono da sala escolhe o modo: todos contra todos ou times
+    if (m.t === "modo") {
+      if ((s.fase !== "espera" && s.fase !== "fim") || a.id !== s.dono) return;
+      s.modo = m.modo === "times" ? "times" : "todos";
+      for (const k of ids) s.j[k].pronto = false;
+      await this.salvar(); this.difundir(); return;
+    }
+    if (m.t === "time") {
+      if (s.fase !== "espera" && s.fase !== "fim") return;
+      eu.time = m.n === 2 ? 2 : 1; eu.pronto = false;
+      await this.salvar(); this.difundir(); return;
+    }
+    // cadastro de roupa: um jogador escaneia outro com a camera e manda o resultado
+    if (m.t === "cad") {
+      if (s.fase !== "espera" && s.fase !== "fim") return;
+      const q = Number(m.id), v = m.v;
+      if (!q || q === a.id || !s.j[q] || !Array.isArray(v) || v.length !== TAM_CAD) return;
+      for (const x of v) if (typeof x !== "number" || !(x >= 0 && x <= 100)) return;
+      s.j[q].cad = v.map((x) => Math.round(x));
+      for (const w of this.vivos()) { try { w.send(JSON.stringify({ t: "cad", id: q, v: s.j[q].cad })); } catch (e) {} }
+      await this.salvar(); this.difundir(); return;
+    }
+
     if (m.t === "pronto") {
       if (s.fase !== "espera" && s.fase !== "fim") return;
       eu.pronto = true;
-      if (outro && outro.pronto && !outro.fora) {
+      if (this.podeComecar()) {
         this.zerar();
         s.rodada = 1;
         this.comecarContagem();
@@ -291,32 +326,32 @@ export class Sala extends DurableObject {
     }
 
     // granada sem resposta (quem recebeu ficou calado): vale o dano cheio assim que ele mandar qualquer outra coisa
-    if (eu.grVem && m.t !== "granadaFim" && s.fase === "luta" && outro && Date.now() - eu.grVem > PAVIO + 1500) {
+    if (eu.grVem && m.t !== "granadaFim" && s.fase === "luta" && Date.now() - eu.grVem > PAVIO + 1500) {
       eu.grVem = 0;
-      await this.ferir(outroId, a.id, DANO_GRANADA, "granada");
+      if (s.j[eu.grDe]) await this.ferir(eu.grDe, a.id, DANO_GRANADA, "granada");
       if (s.fase !== "luta") return;
     }
     if (m.t === "tiro") {
-      if (s.fase !== "luta" || !outro || outro.fora) return;
+      if (s.fase !== "luta" || eu.vida <= 0) return;
       const arma = numeros(m.arma, m.pecas);
       const agora = Date.now();
       if (agora - a.ultimo < arma.i) return;
       a.ultimo = agora;
       ws.serializeAttachment(a);
-      this.enviar(outroId, { t: "tiroOponente" });
+      for (const k of ids) if (k !== a.id) this.enviar(k, { t: "tiroOponente" });
       const dano = arma.d[m.zona];
-      if (!dano) return;
+      if (!dano || !outro || outro.fora || outro.vida <= 0) return;
       await this.ferir(a.id, outroId, dano, m.zona);
       return;
     }
 
     // granada: quem joga avisa; ela aparece na tela do outro, que tem 3 segundos para sair de perto
     if (m.t === "granada") {
-      if (s.fase !== "luta" || !outro || outro.fora) return;
+      if (s.fase !== "luta" || !outro || outro.fora || outro.vida <= 0 || eu.vida <= 0) return;
       const agora = Date.now();
       if ((eu.gr || 0) >= GRANADAS || (eu.grEm && agora - eu.grEm < 4000)) return;
       eu.gr = (eu.gr || 0) + 1; eu.grEm = agora;
-      outro.grVem = agora;
+      outro.grVem = agora; outro.grDe = a.id;
       this.enviar(outroId, { t: "granadaVem", ms: PAVIO });
       this.enviar(a.id, { t: "granadaFoi", restam: GRANADAS - eu.gr });
       await this.salvar();
@@ -324,32 +359,97 @@ export class Sala extends DurableObject {
     }
     // quem recebeu a granada informa se conseguiu se afastar; o servidor so aceita perto do fim do pavio
     if (m.t === "granadaFim") {
-      if (s.fase !== "luta" || !outro || !eu.grVem) return;
+      if (s.fase !== "luta" || !eu.grVem) return;
       const passou = Date.now() - eu.grVem;
       if (passou < PAVIO - 600 || passou > PAVIO + 4000) { if (passou > PAVIO + 4000) eu.grVem = 0; return; }
       eu.grVem = 0;
-      await this.ferir(outroId, a.id, m.esc === true ? DANO_GRANADA_LONGE : DANO_GRANADA, "granada");
+      if (s.j[eu.grDe]) await this.ferir(eu.grDe, a.id, m.esc === true ? DANO_GRANADA_LONGE : DANO_GRANADA, "granada");
       return;
     }
   }
 
-  // tira vida de quem foi atingido, avisa os dois e fecha a rodada se a vida zerou
+  // a partida pode comecar? todos prontos e presentes; com 3 ou mais, todos com roupa cadastrada; em times, os dois times com gente
+  podeComecar() {
+    const s = this.s, ids = Object.keys(s.j);
+    if (ids.length < 2) return false;
+    for (const k of ids) if (!s.j[k].pronto || s.j[k].fora) return false;
+    if (ids.length > 2) {
+      for (const k of ids) if (!s.j[k].cad) return false;
+      if (s.modo === "times") {
+        let t1 = 0, t2 = 0;
+        for (const k of ids) { if (s.j[k].time === 1) t1++; else if (s.j[k].time === 2) t2++; else return false; }
+        if (!t1 || !t2) return false;
+      }
+    }
+    return true;
+  }
+
+  // alguem saiu (por vontade ou por queda): com menos de 2, ou com um time vazio, volta para a sala; senao a partida segue
+  async aposSaida(menos) {
+    const s = this.s, ids = Object.keys(s.j);
+    if (!s.j[s.dono]) s.dono = Number(ids[0]) || 0;
+    const jogando = s.fase !== "espera" && s.fase !== "fim";
+    let acaba = ids.length < 2;
+    if (!acaba && jogando && s.modo === "times" && ids.length > 1) {
+      let t1 = 0, t2 = 0;
+      for (const k of ids) { if (s.j[k].time === 1) t1++; else t2++; }
+      if (!t1 || !t2) acaba = true;
+    }
+    if (acaba) {
+      const estavaJogando = s.fase !== "espera";
+      s.fase = "espera";
+      this.zerar();
+      for (const w of this.vivos(menos)) { try { w.send(JSON.stringify({ t: "saiu", jogando: estavaJogando })); } catch (e) {} }
+    } else if (s.fase === "luta") {
+      await this.fechaRodada(0);
+    } else if (!jogando) {
+      // na sala de espera, a saida de quem faltava pode liberar o inicio
+      if (s.fase === "espera" && this.podeComecar()) { this.zerar(); s.rodada = 1; this.comecarContagem(); }
+    }
+  }
+
+  // confere se a rodada acabou: sobrou um jogador (todos contra todos) ou um time (times)
+  async fechaRodada(ultimoAtirador) {
+    const s = this.s, ids = Object.keys(s.j).map(Number);
+    if (!s.pt) s.pt = { 1: 0, 2: 0 };
+    const vivos = ids.filter((k) => s.j[k].vida > 0);
+    const emTimes = s.modo === "times" && ids.length > 2;
+    let fim = false;
+    if (emTimes) {
+      const t = {}; for (const k of vivos) t[s.j[k].time] = true;
+      const sobrou = Object.keys(t).map(Number);
+      if (sobrou.length <= 1) {
+        const tv = sobrou[0] || (s.j[ultimoAtirador] ? s.j[ultimoAtirador].time : 0);
+        s.timeVenceu = tv; s.vencedorRodada = 0;
+        if (tv) { s.pt[tv] = (s.pt[tv] || 0) + 1; for (const k of ids) if (s.j[k].time === tv) s.j[k].vitorias++; }
+        fim = true;
+        if (tv && s.pt[tv] >= META) { s.fase = "fim"; s.timeCampeao = tv; s.campeao = 0; }
+      }
+    } else if (vivos.length <= 1) {
+      const v = vivos[0] || ultimoAtirador;
+      s.vencedorRodada = v; s.timeVenceu = 0;
+      if (s.j[v]) s.j[v].vitorias++;
+      fim = true;
+      if (s.j[v] && s.j[v].vitorias >= META) { s.fase = "fim"; s.campeao = v; }
+    }
+    if (!fim) return false;
+    if (s.fase === "fim") { s.fimEm = 0; for (const k of ids) s.j[k].pronto = false; }
+    else { s.fase = "fimRodada"; s.fimEm = Date.now() + PAUSA_RODADA; }
+    await this.agendar();
+    return true;
+  }
+
+  // tira vida de quem foi atingido, avisa os dois e fecha a rodada se for o caso
   async ferir(deId, paraId, dano, zona) {
     const s = this.s, eu = s.j[deId], outro = s.j[paraId];
-    if (!eu || !outro || s.fase !== "luta") return;
+    if (!eu || !outro || s.fase !== "luta" || outro.vida <= 0) return;
     outro.vida = Math.max(0, outro.vida - dano);
-    this.enviar(deId, { t: "acerto", zona: zona, dano: dano, fatal: outro.vida === 0 });
-    this.enviar(paraId, { t: "atingido", zona: zona, dano: dano });
+    this.enviar(deId, { t: "acerto", zona: zona, dano: dano, fatal: outro.vida === 0, alvo: paraId });
+    this.enviar(paraId, { t: "atingido", zona: zona, dano: dano, de: deId });
     if (outro.vida === 0) {
-      eu.vitorias++;
-      s.vencedorRodada = deId;
-      if (eu.vitorias >= META) {
-        s.fase = "fim"; s.campeao = deId; s.fimEm = 0;
-        eu.pronto = false; outro.pronto = false;
-      } else {
-        s.fase = "fimRodada"; s.fimEm = Date.now() + PAUSA_RODADA;
-      }
-      await this.agendar();
+      eu.abates = (eu.abates || 0) + 1;
+      for (const w of this.vivos()) { try { w.send(JSON.stringify({ t: "abate", de: deId, para: paraId })); } catch (e) {} }
+      await this.fechaRodada(deId);
     }
     await this.salvar();
     this.difundir();
@@ -374,10 +474,7 @@ export class Sala extends DurableObject {
         return;
       }
     } else if (saiuAlguem) {
-      const estavaJogando = s.fase !== "espera";
-      s.fase = "espera";
-      this.zerar();
-      for (const w of this.vivos()) { try { w.send(JSON.stringify({ t: "saiu", jogando: estavaJogando })); } catch (e) {} }
+      await this.aposSaida();
     }
     if (s.fase === "contagem" && agora >= s.fimEm - 100) {
       s.fase = "luta"; s.fimEm = 0;
